@@ -1,0 +1,6 @@
+{
+  "name": "Prandtl-D AeroLab",
+  "description": "Interactive aerodynamic simulation, real-time telemetry visualization, and trend analysis dashboard grounded in NASA/TM-20210014683 (Experimental Flight Validation of the Prandtl 1933 Bell Spanload).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

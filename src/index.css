@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  --bg: #07090e;
+  --panel: rgba(11, 15, 23, 0.9);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-gold: rgba(240, 185, 66, 0.38);
+  --text: #e6edf7;
+  --muted: #8492a6;
+  --gold: #f0b942;
+  --cyan: #38bdf8;
+  --green: #34d399;
+  --red: #f43f5e;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Slim dark scrollbars for rail & drawers */
+.prandtl-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.prandtl-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+}
+
+.prandtl-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Gold precision sliders matching PRANDTL // Proverse Yaw Lab */
+input[type="range"].prandtl-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type="range"].prandtl-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 1px solid #0b0f17;
+  cursor: pointer;
+  box-shadow: 0 0 6px rgba(240, 185, 66, 0.6);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].prandtl-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type="range"].prandtl-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 1px solid #0b0f17;
+  cursor: pointer;
+  box-shadow: 0 0 6px rgba(240, 185, 66, 0.6);
+}
+
+/* Legacy slider class used inside secondary AI/data views */
+input[type="range"].aero-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #334155;
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type="range"].aero-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--gold);
+  border: 1px solid #0f172a;
+  cursor: pointer;
+}
+
+input[type="range"].aero-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--gold);
+  border: 1px solid #0f172a;
+  cursor: pointer;
+}
+
+/* Solid translucent panel styling without backdrop-filter over WebGL */
+.p-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.p-panel-gold {
+  background: rgba(8, 12, 19, 0.96);
+  border: 1px solid var(--border-gold);
+}
+
+.p-btn {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 7px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  outline: none;
+  white-space: nowrap;
+}
+
+.p-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.p-btn-active-gold {
+  background: rgba(240, 185, 66, 0.16);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.p-btn-active-cyan {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.p-btn-active-green {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.p-btn-rec {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: var(--red);
+  color: #fda4af;
+}

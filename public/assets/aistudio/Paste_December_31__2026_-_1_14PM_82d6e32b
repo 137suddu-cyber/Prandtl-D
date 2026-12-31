@@ -1,0 +1,3682 @@
+<!--
+  PRANDTL // Proverse Yaw Lab
+  Copyright (c) 2026 PHOENIX <137.suddu@gmail.com> (Instagram: https://www.instagram.com/suddu.i/ | Discord: 137.suddu)
+
+  SPDX-License-Identifier: GPL-3.0-or-later AND CC-BY-SA-4.0
+  - Source Code & GLSL Shaders: GNU General Public License v3.0 or later (https://www.gnu.org/licenses/gpl-3.0.html)
+  - Visuals, Diagrams & Exported 3D Assets: Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/)
+
+  Scientific Basis:
+  Albion H. Bowers et al., "Experimental Flight Validation of the Prandtl 1933 Bell Spanload",
+  NASA/TM-20210014683 (July 2021) — Author Research Page: https://albionbowers.com/research/
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PRANDTL // Proverse Yaw Lab</title>
+<style>
+  :root {
+    --bg: #07090e;
+    --panel: rgba(11, 15, 23, 0.86);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-gold: rgba(240, 185, 66, 0.38);
+    --text: #e6edf7;
+    --muted: #8492a6;
+    --gold: #f0b942;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --red: #f43f5e;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12px;
+    user-select: none; -webkit-font-smoothing: antialiased;
+  }
+  #viewport { position: fixed; inset: 0; z-index: 0; }
+
+  /* Floating Top Bar */
+  .topbar {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20;
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    padding: 6px 10px;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 7px; padding-right: 9px;
+    border-right: 1px solid var(--border);
+  }
+  .brand-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gold); box-shadow: 0 0 10px var(--gold);
+  }
+  .brand-title { font-weight: 700; letter-spacing: 0.09em; font-size: 11px; color: #fff; }
+  .brand-sub { color: var(--muted); font-size: 9px; font-family: var(--mono); }
+
+  select, button {
+    font-family: var(--font); font-size: 10px; color: var(--text);
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 7px; cursor: pointer;
+    transition: all 0.14s ease; outline: none;
+  }
+  select:hover, button:hover { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.22); }
+  select option { background: #0e131e; color: #fff; }
+  button.active { background: rgba(240, 185, 66, 0.16); border-color: var(--gold); color: var(--gold); }
+  button.active-cyan { background: rgba(56, 189, 248, 0.16); border-color: var(--cyan); color: var(--cyan); }
+  button.active-green { background: rgba(52, 211, 153, 0.16); border-color: var(--green); color: var(--green); }
+  .sep { width: 1px; height: 16px; background: var(--border); margin: 0 1px; }
+  .spacer { flex: 1; }
+
+  /* Slim Left Control Rail */
+  .rail {
+    position: fixed; top: 56px; left: 10px; z-index: 15;
+    width: 244px; max-height: calc(100vh - 108px); overflow-y: auto;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .rail.collapsed { transform: translateX(-270px); opacity: 0; pointer-events: none; }
+  .rail::-webkit-scrollbar { width: 4px; }
+  .rail::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 2px; }
+
+  .sec-hdr {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--muted); text-transform: uppercase;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .ctrl { display: flex; flex-direction: column; gap: 3px; }
+  .ctrl-row { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; }
+  .val { font-family: var(--mono); color: var(--gold); font-size: 10.5px; }
+  .val.cyan { color: var(--cyan); }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    background: rgba(255,255,255,0.12); border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 11px; height: 11px;
+    border-radius: 50%; background: var(--gold); cursor: pointer;
+    box-shadow: 0 0 6px rgba(240,185,66,0.65);
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .grid-2 button, .grid-4 button { padding: 4px 4px; font-size: 9.5px; text-align: center; }
+
+  /* Compact Top-Right Telemetry HUD */
+  .hud {
+    position: fixed; top: 56px; right: 10px; z-index: 15;
+    width: 228px; background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .hud-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 8px; }
+  .metric { display: flex; flex-direction: column; gap: 1px; }
+  .m-lbl { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .m-val { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: #fff; }
+  .badge {
+    font-family: var(--mono); font-size: 9.5px; padding: 4px 6px; border-radius: 5px;
+    text-align: center; font-weight: 600; letter-spacing: 0.04em;
+  }
+  .badge.proverse { background: rgba(52, 211, 153, 0.14); color: var(--green); border: 1px solid rgba(52,211,153,0.35); }
+  .badge.adverse { background: rgba(244, 63, 94, 0.14); color: var(--red); border: 1px solid rgba(244,63,94,0.35); }
+  .badge.neutral { background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--border); }
+
+  /* Compact Bottom-Right 2D Upwash -> Proverse Yaw Inspector */
+  .inspector {
+    position: fixed; right: 10px; bottom: 10px; z-index: 16;
+    width: 396px; background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .inspector.collapsed .insp-body { display: none; }
+  .insp-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px; border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02); cursor: pointer;
+  }
+  .insp-title { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase; }
+  .insp-body { padding: 6px; height: 214px; }
+  .insp-body canvas { width: 100%; height: 100%; display: block; }
+
+  /* Bottom-Left Compact Legend */
+  .legend {
+    position: fixed; bottom: 10px; left: 10px; z-index: 14;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 6px 10px;
+    max-width: calc(100vw - 425px);
+    background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 10.5px; color: var(--muted);
+    transition: opacity 0.2s ease, max-width 0.2s ease;
+  }
+  .legend-keys { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+  .sw { width: 7px; height: 7px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  /* Collapsed-by-Default Bottom NASA LAB DATA Drawer */
+  .drawer {
+    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 25;
+    height: 300px; background: rgba(8, 12, 19, 0.96); backdrop-filter: blur(16px);
+    border: 1px solid var(--border-gold); border-radius: 12px;
+    display: flex; flex-direction: column; overflow: hidden;
+    transform: translateY(340px); opacity: 0; pointer-events: none;
+    transition: transform 0.24s cubic-bezier(.2,.8,.2,1), opacity 0.2s ease;
+  }
+  .drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .drawer-hdr {
+    display: flex; align-items: center; gap: 5px; padding: 6px 10px;
+    border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.02);
+    overflow-x: auto;
+  }
+  .tab-btn { padding: 4px 8px; font-size: 10px; border-radius: 6px; white-space: nowrap; }
+  .tab-btn.active { background: rgba(240,185,66,0.18); border-color: var(--gold); color: var(--gold); }
+  .drawer-body { flex: 1; padding: 9px 11px; display: flex; gap: 12px; overflow: hidden; }
+  .chart-wrap { flex: 1; position: relative; min-width: 0; height: 100%; }
+  .chart-wrap canvas { width: 100%; height: 100%; display: block; }
+  .side-pane {
+    width: 248px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px;
+    border-left: 1px solid var(--border); padding-left: 11px; overflow-y: auto;
+  }
+  .data-tbl { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 9.5px; }
+  .data-tbl th, .data-tbl td { padding: 3px 4px; border-bottom: 1px solid var(--border); text-align: right; }
+  .data-tbl th:first-child, .data-tbl td:first-child { text-align: left; color: var(--muted); }
+  .data-tbl tr.hl td { color: var(--gold); font-weight: 700; }
+
+  /* Error Banner (hidden unless WebGL/init fails) */
+  #errBanner {
+    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 50; max-width: 420px; padding: 14px 18px; border-radius: 10px;
+    background: rgba(15, 23, 42, 0.96); border: 1px solid var(--red);
+    color: #fecdd3; font-family: var(--mono); font-size: 11px; line-height: 1.5;
+  }
+
+  /* Zen / Pure Simulation Mode (1-Click Hide All UI) */
+  body.zen-mode .topbar,
+  body.zen-mode .rail,
+  body.zen-mode .hud,
+  body.zen-mode .inspector,
+  body.zen-mode .drawer {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: scale(0.98);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  body.zen-mode .legend {
+    max-width: calc(100vw - 20px);
+    opacity: 0.86;
+  }
+  body.zen-mode .legend:hover { opacity: 1; }
+  body.zen-mode .legend-keys { display: none; }
+  .zen-bar {
+    display: none; position: fixed; top: 12px; right: 12px; z-index: 40;
+    align-items: center; gap: 6px;
+  }
+  body.zen-mode .zen-bar { display: flex; }
+  .zen-pill {
+    background: rgba(11, 15, 23, 0.74); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.22); color: #cbd5e1;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    padding: 6px 10px; border-radius: 8px; letter-spacing: 0.05em;
+    opacity: 0.82; transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  .zen-pill:hover { opacity: 1; color: var(--gold); border-color: var(--gold); }
+  .zen-pill.rec-active, button.rec-active {
+    background: rgba(244, 63, 94, 0.22) !important;
+    border-color: var(--red) !important;
+    color: #fda4af !important;
+  }
+
+  /* Floating Recording Status Pill (never appears inside captured 3D canvas video) */
+  #recPill {
+    display: none; position: fixed; top: 12px; left: 12px; z-index: 45;
+    align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
+    background: rgba(15, 10, 16, 0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(244, 63, 94, 0.55); color: #fecdd3;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(244, 63, 94, 0.2);
+  }
+  #recPill.recording { display: flex; }
+  .rec-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--red); box-shadow: 0 0 10px var(--red);
+    animation: recPulse 1s infinite ease-in-out;
+  }
+  @keyframes recPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+
+  #recToast {
+    position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%) translateY(20px);
+    z-index: 55; padding: 7px 14px; border-radius: 8px;
+    background: rgba(11, 16, 26, 0.94); border: 1px solid var(--border-gold);
+    color: var(--gold); font-family: var(--mono); font-size: 10.5px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  #recToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* License & Credits Modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 60;
+    background: rgba(4, 6, 11, 0.72); backdrop-filter: blur(8px);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 490px; background: rgba(11, 16, 26, 0.96);
+    border: 1px solid var(--border-gold); border-radius: 12px;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 11px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  }
+  .modal-hdr { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .modal-title { font-weight: 700; letter-spacing: 0.08em; font-size: 12px; color: var(--gold); }
+  .modal-body { font-size: 11px; color: #cbd5e1; line-height: 1.55; display: flex; flex-direction: column; gap: 9px; }
+  .modal-box {
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 11px; font-family: var(--mono); font-size: 10px; line-height: 1.5;
+  }
+  .modal-body a { color: var(--cyan); text-decoration: none; }
+  .modal-body a:hover { text-decoration: underline; }
+  .legend a { color: var(--cyan); text-decoration: none; font-family: var(--mono); }
+  .legend a:hover { text-decoration: underline; }
+
+  @media (max-width: 900px) {
+    .hud { display: none; }
+    .inspector { width: 280px; }
+    .rail { width: 215px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="zen-mode">
+<div id="viewport"></div>
+<div id="errBanner"></div>
+<div class="zen-bar">
+  <button id="btnZenDemo" class="zen-pill" title="Auto-record a 20s 60 FPS Showcase Video">🎬 AUTO VIDEO</button>
+  <button id="btnZenRec" class="zen-pill" title="Record 60 FPS Video with Attributions (Shortcut: R)">● REC</button>
+  <button id="btnZenShot" class="zen-pill" title="Save Clean PNG Screenshot with Attributions (Shortcut: S)">📷 SHOT</button>
+  <button id="btnRestoreUI" class="zen-pill" title="Restore Controls &amp; HUD (Shortcut: H)">SHOW UI [H]</button>
+</div>
+<div id="recPill">
+  <span class="rec-dot"></span>
+  <span id="recLabel">REC 00:00</span>
+  <button id="btnStopRec" style="padding:2px 7px;font-size:9.5px;border-color:rgba(244,63,94,0.6);color:#fda4af;">■ STOP &amp; SAVE</button>
+</div>
+<div id="recToast"></div>
+
+<!-- License & Research Attribution Modal -->
+<div class="modal-backdrop" id="licenseModal">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <span class="modal-title">ABOUT • LICENSE &amp; RESEARCH ATTRIBUTION</span>
+      <button id="btnCloseLicense">✕</button>
+    </div>
+    <div class="modal-body">
+      <div>
+        Interactive WebGL2 GPGPU virtual wind tunnel validating the 1933 Prandtl bell-shaped spanload, vortex roll-up, outboard upwash, and proverse yaw flight mechanics.
+      </div>
+      <div class="modal-box">
+        <div style="color:var(--gold);font-weight:700;margin-bottom:3px;">DUAL OPEN LICENSE (SPDX: GPL-3.0-or-later AND CC-BY-SA-4.0)</div>
+        <div>• <b>Source Code &amp; GLSL Shaders:</b> GNU GPL v3.0+ (copyleft + patent grant)</div>
+        <div>• <b>3D Exports, Visuals &amp; Docs:</b> Creative Commons CC BY-SA 4.0</div>
+      </div>
+      <div class="modal-box">
+        <div style="color:var(--cyan);font-weight:700;margin-bottom:3px;">RESEARCH &amp; CONTACT</div>
+        <div>• <b>Primary Source:</b> NASA/TM-20210014683 — Albion H. Bowers et al. (2021)</div>
+        <div>• <b>Author Website:</b> <a href="https://albionbowers.com/research/" target="_blank" rel="noopener noreferrer">https://albionbowers.com/research/</a></div>
+        <div>• <b>Simulator:</b> <a href="https://www.instagram.com/suddu.i/" target="_blank" rel="noopener noreferrer" style="font-weight:700;">PHOENIX</a></div>
+        <div>• <b>Discord:</b> <span style="color:var(--gold)">137.suddu</span></div>
+        <div>• <b>Email:</b> <a id="maintainerEmailLink" href="mailto:137.suddu@gmail.com">137.suddu@gmail.com</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <div>
+      <div class="brand-title">PRANDTL // PROVERSE YAW LAB</div>
+      <div class="brand-sub">NASA/TM-20210014683</div>
+    </div>
+  </div>
+
+  <select id="modelSelect" title="Select 3D Model">
+    <option value="d4" selected>Prandtl-D4 (50 ft • Piloted Glider)</option>
+    <option value="d3c">Prandtl-D3 / D3c (25 ft • FOSS &amp; 89 Ports)</option>
+    <option value="d1">Prandtl-D1 / D2 (12.5 ft • Flight Mech)</option>
+    <option value="pm">Prandtl-M (Mars 3U CubeSat • M0.5)</option>
+    <option value="larc">LaRC 6-ft Tunnel Model (Sting + Fan)</option>
+    <option value="ellip">1921 Elliptical Baseline (μ=0)</option>
+    <option value="fan">5-Blade Bell Fan (86.2 vs 92.1 dB)</option>
+  </select>
+
+  <div class="sep"></div>
+  <button id="btnEllip" title="Morph to 1921 Elliptical (μ=0)">1921 ELLIPTICAL (μ=0)</button>
+  <button id="btnBell" class="active" title="Morph to 1933 Bell (μ=1)">1933 BELL (μ=1)</button>
+  <div class="sep"></div>
+
+  <button id="btnRollL" title="Roll Left">ROLL L</button>
+  <button id="btnLevel" title="Level Flight">LEVEL</button>
+  <button id="btnRollR" title="Roll Right">ROLL R</button>
+  <button id="btnAutoS" class="active" title="Smooth Continuous Left-to-Right Auto Roll">AUTO ROLL</button>
+  <div class="sep"></div>
+
+  <button id="camIso" title="Isometric 3/4 View">ISO</button>
+  <button id="camFront" title="Front Head-On View">FRONT</button>
+  <button id="camAft" title="Aft Vortex &amp; PIV View">AFT / VORTEX</button>
+  <button id="camTip" title="Wingtip &amp; Twist View">TIP / TWIST</button>
+  <button id="camTop" title="Top Planform View">TOP</button>
+
+  <div class="spacer"></div>
+  <button id="btnRail" class="active">CONTROLS</button>
+  <button id="btnDrawer">LAB DATA</button>
+  <button id="btnDemoRec" title="Auto-record a 20s 60 FPS Showcase Video">🎬 AUTO VIDEO</button>
+  <button id="btnRec" title="Record 60 FPS Video with Attributions (Shortcut: R)">● REC</button>
+  <button id="btnShot" title="Save Clean PNG Screenshot with Attributions (Shortcut: S)">📷 SHOT</button>
+  <button id="btnLicense" title="License, Author Link &amp; Contact">ⓘ</button>
+  <button id="btnZen" title="Hide All Controls &amp; HUD for Pure Simulation (Shortcut: H)">HIDE UI [H]</button>
+</div>
+
+<!-- Slim Left Control Rail -->
+<div class="rail" id="rail">
+  <div class="sec-hdr"><span>Spanload &amp; Flight</span><span id="modelSpec" style="color:var(--cyan);font-family:var(--mono)">50 ft • Piloted</span></div>
+
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Bell Parameter μ</span><span class="val" id="valMu">1.00 (Bell)</span></div>
+    <input type="range" id="slMu" min="0" max="1" step="0.01" value="1.00" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Roll Elevon δa</span><span class="val cyan" id="valRoll">0°</span></div>
+    <input type="range" id="slRoll" min="-18" max="18" step="0.5" value="0" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Angle of Attack α</span><span class="val" id="valAlpha">4.0°</span></div>
+    <input type="range" id="slAlpha" min="-4" max="18" step="0.5" value="4.0" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Pitch Trim δe</span><span class="val" id="valTrim">0°</span></div>
+    <input type="range" id="slTrim" min="-10" max="10" step="0.5" value="0" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Tunnel Speed</span><span class="val" id="valSpeed">1.0x</span></div>
+    <input type="range" id="slSpeed" min="0.2" max="2.4" step="0.1" value="1.0" />
+  </div>
+
+  <div class="sec-hdr" style="margin-top:2px;"><span>Vortex &amp; Physics Layers</span></div>
+  <div class="grid-2">
+    <button id="togSpanload" class="active">Spanload 3D</button>
+    <button id="togSheet" class="active">Vortex Sheet</button>
+    <button id="togCurl" class="active-cyan">Pressure Curls</button>
+    <button id="togSmoke" class="active">Streaklines</button>
+    <button id="togPiv" class="active-cyan">PIV Laser</button>
+    <button id="togWash" class="active">Wash Curtain</button>
+    <button id="togVectors" class="active-green">Yaw Vectors</button>
+    <button id="togTwist">Twist Ribs</button>
+    <button id="togSensors" class="active">FOSS / Ports</button>
+    <button id="togCompass" class="active">Yaw Compass</button>
+    <button id="togFlex" class="active">1-g Flex</button>
+  </div>
+
+  <div class="ctrl">
+    <div class="ctrl-row"><span>PIV Laser Slice z/b</span><span class="val cyan" id="valPivZ">0.62</span></div>
+    <input type="range" id="slPivZ" min="0.12" max="1.65" step="0.02" value="0.62" />
+  </div>
+
+  <div class="sec-hdr" style="margin-top:2px;"><span>Hand-Held Smoke Wand</span></div>
+  <div class="grid-4">
+    <button id="wandTip">TIP</button>
+    <button id="wandDucp">71%</button>
+    <button id="wandMid">45%</button>
+    <button id="wandOff" class="active-cyan">OFF</button>
+  </div>
+
+  <div id="fanControls" style="display:none; flex-direction:column; gap:5px; border-top:1px solid var(--border); padding-top:7px;">
+    <div class="sec-hdr"><span>5-Blade Fan Twist</span></div>
+    <div class="grid-2">
+      <button id="btnFanOrig">Original (92.1 dB)</button>
+      <button id="btnFanBell" class="active">Bell (86.2 dB)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Compact Top-Right Telemetry HUD -->
+<div class="hud">
+  <div class="hud-grid">
+    <div class="metric"><span class="m-lbl">C_L</span><span class="m-val" id="hudCL">0.60</span></div>
+    <div class="metric"><span class="m-lbl">L/D</span><span class="m-val" id="hudLD" style="color:var(--gold)">19.3</span></div>
+    <div class="metric"><span class="m-lbl">DUCP</span><span class="m-val" id="hudDUCP" style="color:var(--cyan)">70.7%</span></div>
+    <div class="metric"><span class="m-lbl">ΔDi</span><span class="m-val" id="hudDi" style="color:var(--green)">-11.9%</span></div>
+    <div class="metric"><span class="m-lbl">C_nδa</span><span class="m-val" id="hudCn">+2.4e-4</span></div>
+    <div class="metric"><span class="m-lbl">Washout</span><span class="m-val" id="hudTwist" style="color:var(--gold)">-13.9°</span></div>
+  </div>
+  <div class="ctrl-row" style="border-top:1px solid var(--border);padding-top:5px;font-family:var(--mono);font-size:10px;">
+    <span style="color:var(--muted)">ELEVON L / R</span>
+    <span id="hudElevon" style="color:var(--gold)">0.0° / 0.0°</span>
+  </div>
+  <div class="ctrl-row" style="font-family:var(--mono);font-size:9.5px;">
+    <span id="hudEngine" style="color:var(--cyan)">GPGPU 12.3K</span>
+    <span id="hudFps" style="color:var(--green)">60 FPS</span>
+  </div>
+  <div id="yawBadge" class="badge proverse">PROVERSE YAW • OUTBOARD UPWASH</div>
+</div>
+
+<!-- Bottom-Left Compact Legend & Attributions -->
+<div class="legend">
+  <span class="legend-keys">
+    <span><i class="sw" style="background:#38bdf8"></i>Downwash</span>
+    <span><i class="sw" style="background:#f0b942"></i>Outboard Upwash</span>
+    <span><i class="sw" style="background:#f43f5e"></i>Vortex Core / Drag</span>
+    <span><i class="sw" style="background:#34d399"></i>Proverse Thrust</span>
+    <span style="opacity:0.35">|</span>
+  </span>
+  <a href="https://albionbowers.com/research/" target="_blank" rel="noopener noreferrer" style="font-weight:700;">ALBION BOWERS</a>
+  <span style="opacity:0.35">•</span>
+  <span style="font-family:var(--mono);color:#cbd5e1;">simulator: <a href="https://www.instagram.com/suddu.i/" target="_blank" rel="noopener noreferrer" style="color:#f8fafc;font-weight:700;">PHOENIX</a></span>
+  <span style="opacity:0.35">•</span>
+  <span style="font-family:var(--mono);color:var(--gold);">discord: 137.suddu</span>
+  <span style="opacity:0.35">•</span>
+  <a href="mailto:137.suddu@gmail.com">137.suddu@gmail.com</a>
+  <span style="opacity:0.35">•</span>
+  <a href="#" id="legendLicenseLink">GPLv3 / CC BY-SA 4.0</a>
+</div>
+
+<!-- Bottom-Right Collapsible 2D Upwash -> Proverse Yaw Inspector -->
+<div class="inspector" id="inspector">
+  <div class="insp-hdr" id="inspToggle">
+    <span class="insp-title">Upwash → Proverse Yaw (η = ±0.82)</span>
+    <span id="inspArrow" style="color:var(--muted);font-family:var(--mono);font-size:10px;">▼</span>
+  </div>
+  <div class="insp-body">
+    <canvas id="inspCanvas"></canvas>
+  </div>
+</div>
+
+<!-- Collapsed-by-Default Bottom 5-Tab NASA LAB DATA Drawer -->
+<div class="drawer" id="drawer">
+  <div class="drawer-hdr">
+    <button class="tab-btn active" data-tab="spanload">1. Spanload &amp; Hump</button>
+    <button class="tab-btn" data-tab="polar">2. LaRC Polar (Fig 26)</button>
+    <button class="tab-btn" data-tab="yaw">3. Proverse Yaw (Fig 10)</button>
+    <button class="tab-btn" data-tab="foss">4. FOSS &amp; EPM / MAC</button>
+    <button class="tab-btn" data-tab="inverse">5. Inverse Twist Designer</button>
+    <div class="spacer"></div>
+    <button id="btnExportObj">EXPORT .OBJ</button>
+    <button id="btnCloseDrawer">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="chart-wrap"><canvas id="labCanvas"></canvas></div>
+    <div class="side-pane" id="sidePane"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+function showError(msg) {
+  const el = document.getElementById('errBanner');
+  if (el) {
+    el.style.display = 'block';
+    el.textContent = msg;
+  }
+}
+
+/* ============================================================================
+   1. AIRCRAFT CATALOG & APPLICATION STATE (NASA/TM-20210014683)
+   ============================================================================ */
+const MODELS = {
+  d3c:   { name: 'Prandtl-D3 / D3c', spanVis: 10.4, rootC: 1.32, tipC: 0.33, sweepDeg: 24, dihedralDeg: 2.0, AR: 15.4, desCL: 0.60, hasPod: false, hasSting: false, hasFOSS: true,  hasPorts: true,  isFan: false, muDef: 1.0, spec: '25 ft • FOSS + 89 Ports' },
+  d1:    { name: 'Prandtl-D1 / D2',  spanVis: 8.6,  rootC: 1.15, tipC: 0.32, sweepDeg: 25, dihedralDeg: 1.5, AR: 15.6, desCL: 0.55, hasPod: false, hasSting: false, hasFOSS: false, hasPorts: false, isFan: false, muDef: 1.0, spec: '12.5 ft • 14 lb' },
+  d4:    { name: 'Prandtl-D4',       spanVis: 11.4, rootC: 1.46, tipC: 0.34, sweepDeg: 22, dihedralDeg: 2.5, AR: 15.4, desCL: 0.62, hasPod: true,  hasSting: false, hasFOSS: false, hasPorts: false, isFan: false, muDef: 1.0, spec: '50 ft • Piloted' },
+  pm:    { name: 'Prandtl-M',        spanVis: 6.8,  rootC: 1.45, tipC: 0.44, sweepDeg: 29, dihedralDeg: 3.0, AR: 4.0,  desCL: 0.50, hasPod: true,  hasSting: false, hasFOSS: false, hasPorts: false, isFan: false, muDef: 1.0, spec: '31.25 in • Mars M0.5' },
+  larc:  { name: 'LaRC 6-ft Tunnel', spanVis: 8.8,  rootC: 1.18, tipC: 0.31, sweepDeg: 24, dihedralDeg: 1.5, AR: 15.3, desCL: 0.60, hasPod: false, hasSting: true,  hasFOSS: false, hasPorts: false, isFan: false, muDef: 1.0, spec: '6 ft • LaRC 12-ft' },
+  ellip: { name: '1921 Elliptical',  spanVis: 8.5,  rootC: 1.36, tipC: 0.14, sweepDeg: 2,  dihedralDeg: 0.5, AR: 12.2, desCL: 0.60, hasPod: false, hasSting: false, hasFOSS: false, hasPorts: false, isFan: false, muDef: 0.0, spec: '1921 Baseline • μ=0' },
+  fan:   { name: '5-Blade Bell Fan', spanVis: 5.2,  rootC: 0.90, tipC: 0.70, sweepDeg: 0,  dihedralDeg: 0.0, AR: 4.0,  desCL: 0.70, hasPod: false, hasSting: false, hasFOSS: false, hasPorts: false, isFan: true,  muDef: 1.0, spec: '5-Blade • 86.2 dB' }
+};
+
+const state = {
+  modelKey: 'd4',
+  mu: 1.0,
+  targetMu: 1.0,
+  alpha: 4.0,
+  rollCmd: 0.0,
+  rollElevon: 0.0,
+  trim: 0.0,
+  speed: 1.0,
+  maneuver: 'auto', // 'left' | 'level' | 'right' | 'auto' | 'manual'
+  autoRollPhase: 0.0,
+  // Second-order damped flight attitude states
+  bankAngle: 0.0,
+  yawAngle: 0.0,
+  // Visual layers
+  showSpanload: true,
+  showSheet: true,
+  showCurl: true,
+  showSmoke: true,
+  showPiv: true,
+  showWash: true,
+  showVectors: true,
+  showTwist: false,
+  showSensors: true,
+  showCompass: true,
+  showFlex: true,
+  pivZ: 0.62,
+  wandMode: 'off', // 'tip' | 'ducp' | 'mid' | 'off'
+  fanMode: 'bell',
+  // Drawer & Inverse
+  drawerOpen: false,
+  activeTab: 'spanload',
+  fossSmooth: 6,
+  invActive: false,
+  invTaper: 0.24,
+  invSweep: 22,
+  invAR: 15.4,
+  invCL: 0.62
+};
+
+/* ============================================================================
+   2. PRANDTL 1933 LIFTING-LINE PHYSICS, GLAUERT WASH & INVERSE TWIST
+   ============================================================================ */
+function gammaDistribution(eta, mu, rollDeg = 0, trimDeg = 0) {
+  const e2 = eta * eta;
+  if (e2 >= 1) return 0;
+  const base = (1 - mu * e2) * Math.sqrt(1 - e2);
+  let elev = 0;
+  const ae = Math.abs(eta);
+  if (ae >= 0.68 && ae <= 0.96) {
+    const blend = Math.sin(((ae - 0.68) / 0.28) * Math.PI);
+    // Right roll (rollDeg > 0): right elevon TE UP (-lift), left elevon TE DOWN (+lift)
+    // Pitch trim (NASA Fig 20/21): negative DE (up-trim, TE UP) reduces outboard elevon lift
+    const sign = eta >= 0 ? -1 : 1;
+    elev = (sign * (rollDeg / 15) * 0.18 + (trimDeg / 10) * 0.12) * blend;
+  }
+  return Math.max(-0.25, base + elev);
+}
+
+// Exact Glauert induced wash: w(eta) = (1 + 0.5*mu) - 3*mu*eta^2
+// Positive = Downwash, Negative = Upwash. DUCP = 70.71% at mu=1.0
+function inducedWash(eta, mu) {
+  return (1 + 0.5 * mu) - 3 * mu * eta * eta;
+}
+
+function computeDUCP(mu) {
+  if (mu <= 0.4001) return null;
+  const e2 = (1 + 0.5 * mu) / (3 * mu);
+  return e2 < 1 ? Math.sqrt(e2) : null;
+}
+
+// Verified Prandtl-D inverse lifting-line wing twist (deg): ~+4.8 deg root -> ~-9.1 deg tip at mu=1
+function computePrandtlTwistDeg(absEta, mu) {
+  if (mu < 0.001) return 0.0;
+  const m = MODELS[state.modelKey];
+  const taper = state.invActive ? state.invTaper : (m.tipC / m.rootC);
+  const AR = state.invActive ? state.invAR : m.AR;
+  const desCL = state.invActive ? state.invCL : m.desCL;
+
+  const e = Math.min(0.995, Math.max(0, absEta));
+  const cNorm = (1 - e) + taper * e;
+  const cAvg = 0.5 * (1 + taper);
+  const gBell = (1 - mu * e * e) * Math.sqrt(Math.max(0.0001, 1 - e * e));
+  const clLocal = (desCL * cAvg * (4 / Math.PI) * (1 / (1 - 0.25 * mu)) * gBell) / Math.max(0.16, cNorm);
+  const alphaEff = (clLocal / (2 * Math.PI)) * (180 / Math.PI);
+  const alphaInd = (desCL / (Math.PI * Math.max(4, AR))) * inducedWash(e, mu) * (180 / Math.PI) * 2.15;
+  const alpha0 = -2.4 * (1 - 0.88 * e);
+
+  const raw = alphaEff + alphaInd + alpha0;
+  const rootRef = (desCL * cAvg * (4 / Math.PI) * (1 / (1 - 0.25 * mu)) / (2 * Math.PI)) * (180 / Math.PI)
+                + (desCL / (Math.PI * Math.max(4, AR))) * (1 + 0.5 * mu) * (180 / Math.PI) * 2.15 - 2.4;
+
+  const washoutCurve = (raw - rootRef) * 1.15 - 2.2 * mu * Math.pow(e, 2.1);
+  return (4.8 * mu) + washoutCurve * mu;
+}
+
+function getAeroMetrics() {
+  const m = MODELS[state.modelKey];
+  // NASA Fig 26: negative DE (Run 7, Flap -10/-10 = TE UP) lowers C_L slightly at fixed alpha
+  const aEff = state.alpha + 2.4 + state.trim * 0.08;
+  let CL = aEff <= 9.5
+    ? 0.088 * aEff
+    : 0.088 * 9.5 - 0.032 * Math.min(aEff - 9.5, 8) + 0.004 * Math.max(0, aEff - 17.5);
+  CL = Math.max(-0.35, Math.min(1.16, CL));
+
+  const offDesign = Math.abs(CL - 0.60);
+  const bellBonus = state.mu * (0.1187 - 0.14 * offDesign * offDesign);
+  const CD0 = 0.017 + 0.0012 * Math.abs(state.trim) + (m.hasPod ? 0.004 : 0);
+  const AR = state.invActive ? state.invAR : m.AR;
+  const CDi = ((CL * CL) / (Math.PI * AR * 0.96)) * (1 - bellBonus);
+  const stallDrag = aEff > 9.5 ? 0.014 * Math.pow(aEff - 9.5, 1.35) : 0;
+  const CD = CD0 + CDi + stallDrag;
+  const LD = CL / Math.max(0.005, CD);
+
+  // NASA Fig 10: Cn_da (x 10^-4): Positive (Proverse) for Bell, Negative (Adverse) for Elliptical
+  const cn = (-5.8 * CL) * (1 - state.mu) + (5.2 * CL - 0.25) * state.mu;
+  const ducp = computeDUCP(state.mu);
+  const twistRoot = computePrandtlTwistDeg(0.0, state.mu);
+  const twistTip = computePrandtlTwistDeg(0.98, state.mu);
+  return { CL, CD, LD, cn, ducp, diPct: -bellBonus * 100, washout: twistTip - twistRoot };
+}
+
+/* ============================================================================
+   3. LAGRANGIAN FREE-WAKE & 36-FILAMENT KRASNY-VATISTAS (n=2) ROLL-UP
+   ============================================================================ */
+const N_FIL = 36;
+const N_Z = 44;
+const WAKE_LEN = 17.5;
+const DZ = WAKE_LEN / (N_Z - 1);
+
+const filEta = new Float32Array(N_FIL);
+for (let i = 0; i < N_FIL; i++) filEta[i] = -Math.cos(((i + 0.5) / N_FIL) * Math.PI);
+
+// World-space Lagrangian wake filament positions & shed vorticity per slice
+const wakeWX    = new Float32Array(N_Z * N_FIL);
+const wakeWY    = new Float32Array(N_Z * N_FIL);
+const wakeWZ    = new Float32Array(N_Z * N_FIL);
+const wakeGamma = new Float32Array(N_Z * N_FIL);
+
+// Trailing-edge coordinates in aircraft body frame
+const teX = new Float32Array(N_FIL);
+const teY = new Float32Array(N_FIL);
+const teZ = new Float32Array(N_FIL);
+
+// Scratch arrays for zero-GC RK2 Krasny-Vatistas vortex-blob march
+const rkMX = new Float32Array(N_FIL);
+const rkMY = new Float32Array(N_FIL);
+const rkVX = new Float32Array(N_FIL);
+const rkVY = new Float32Array(N_FIL);
+const teVecTmp = new THREE.Vector3();
+
+// Smooth normalization & centroid state (prevents strobing/popping during roll)
+let smoothWakeMaxG = 0.25;
+let smoothCoreEtaR = 0.707;
+let smoothCoreEtaL = 0.707;
+
+function updateTrailingEdgeBodyCoords() {
+  const m = MODELS[state.modelKey];
+  if (m.isFan) return;
+  const aero = getAeroMetrics();
+  for (let i = 0; i < N_FIL; i++) {
+    const ptTE = evalWingPoint(filEta[i], 1.0, true, m, aero);
+    teX[i] = ptTE.x;
+    teY[i] = ptTE.y;
+    teZ[i] = ptTE.z;
+  }
+}
+
+function writeRow0FromAircraft(aero) {
+  const gammaScale = Math.max(-0.4, aero.CL) * 3.05;
+  aircraftGroup.updateMatrixWorld();
+  for (let i = 0; i < N_FIL; i++) {
+    teVecTmp.set(teX[i], teY[i], teZ[i]).applyMatrix4(aircraftGroup.matrixWorld);
+    wakeWX[i] = teVecTmp.x;
+    wakeWY[i] = teVecTmp.y;
+    wakeWZ[i] = teVecTmp.z;
+
+    const etaL = -Math.cos((i / N_FIL) * Math.PI);
+    const etaR = -Math.cos(((i + 1) / N_FIL) * Math.PI);
+    const gL = gammaDistribution(etaL, state.mu, state.rollElevon, state.trim);
+    const gR = gammaDistribution(etaR, state.mu, state.rollElevon, state.trim);
+    // Positive on right wing (+X) -> CCW rotation looking from aft (+Z toward -Z)
+    wakeGamma[i] = -(gR - gL) * gammaScale;
+  }
+}
+
+// Krasny-Vatistas (n=2) algebraic vortex-blob velocity step on a single convected slice
+// Eliminates Kelvin-Helmholtz leapfrogging chaos while preserving tight elliptical & soft bell cores
+function stepSliceKrasnyVatistas(base, stepDist, zAgeDist) {
+  const rc0 = 0.19 + 0.14 * state.mu;
+  const rc2 = rc0 * rc0 + Math.max(0, zAgeDist) * 0.014;
+  const rc4 = rc2 * rc2;
+  const inv2Pi = 1.0 / (2.0 * Math.PI);
+
+  // Stage 1 (midpoint)
+  for (let i = 0; i < N_FIL; i++) {
+    let ux = 0, uy = 0;
+    const xi = wakeWX[base + i], yi = wakeWY[base + i];
+    for (let j = 0; j < N_FIL; j++) {
+      if (i === j) continue;
+      const gj = wakeGamma[base + j];
+      if (Math.abs(gj) < 1e-5) continue;
+      const dx = xi - wakeWX[base + j], dy = yi - wakeWY[base + j];
+      const r2 = dx * dx + dy * dy;
+      const fac = (gj * inv2Pi) / Math.sqrt(r2 * r2 + rc4);
+      ux += -fac * dy;
+      uy +=  fac * dx;
+    }
+    rkMX[i] = xi + ux * stepDist * 0.5;
+    rkMY[i] = yi + uy * stepDist * 0.5;
+  }
+
+  // Stage 2 (RK2 advance)
+  for (let i = 0; i < N_FIL; i++) {
+    let ux = 0, uy = 0;
+    const xi = rkMX[i], yi = rkMY[i];
+    for (let j = 0; j < N_FIL; j++) {
+      if (i === j) continue;
+      const gj = wakeGamma[base + j];
+      if (Math.abs(gj) < 1e-5) continue;
+      const dx = xi - rkMX[j], dy = yi - rkMY[j];
+      const r2 = dx * dx + dy * dy;
+      const fac = (gj * inv2Pi) / Math.sqrt(r2 * r2 + rc4);
+      ux += -fac * dy;
+      uy +=  fac * dx;
+    }
+    rkVX[i] = ux;
+    rkVY[i] = uy;
+  }
+
+  for (let i = 0; i < N_FIL; i++) {
+    wakeWX[base + i] += rkVX[i] * stepDist;
+    wakeWY[base + i] += rkVY[i] * stepDist;
+  }
+}
+
+// Build a clean steady Lagrangian wake immediately (used on startup, model switch, or parameter change)
+function initLagrangianWake() {
+  const m = MODELS[state.modelKey];
+  if (m.isFan) return;
+  const aero = getAeroMetrics();
+  updateTrailingEdgeBodyCoords();
+  writeRow0FromAircraft(aero);
+
+  for (let iz = 1; iz < N_Z; iz++) {
+    const prev = (iz - 1) * N_FIL;
+    const cur = iz * N_FIL;
+    for (let i = 0; i < N_FIL; i++) {
+      wakeWX[cur + i]    = wakeWX[prev + i];
+      wakeWY[cur + i]    = wakeWY[prev + i];
+      wakeWZ[cur + i]    = wakeWZ[prev + i] + DZ;
+      wakeGamma[cur + i] = wakeGamma[prev + i];
+    }
+    stepSliceKrasnyVatistas(cur, DZ, iz * DZ);
+  }
+  uploadWakeTexture();
+}
+
+// True unsteady Lagrangian convection: existing wake slices drift smoothly downstream along +Z
+// and evolve incrementally in time — ZERO Eulerian re-integration flicker during roll/yaw!
+function stepLagrangianWake(dt) {
+  const m = MODELS[state.modelKey];
+  if (m.isFan) return;
+  const aero = getAeroMetrics();
+  const flowSpd = 6.2 * state.speed;
+  const advZ = flowSpd * dt;
+
+  // Pin row 0 seamlessly to the live rolling/yawing/pitching wing trailing edge
+  writeRow0FromAircraft(aero);
+
+  // Convect & incrementally roll up every shed Lagrangian wake slice iz = 1..N_Z-1
+  const midFil = Math.floor(N_FIL / 2);
+  const zRoot0 = wakeWZ[midFil];
+  for (let iz = 1; iz < N_Z; iz++) {
+    const base = iz * N_FIL;
+    const zAge = wakeWZ[base + midFil] - zRoot0;
+    for (let i = 0; i < N_FIL; i++) {
+      wakeWZ[base + i] += advZ;
+    }
+    stepSliceKrasnyVatistas(base, advZ, zAge);
+  }
+
+  // Seamless sub-grid shedding handoff whenever row 1 has drifted DZ downstream of row 0
+  let safety = 0;
+  while ((wakeWZ[N_FIL + midFil] - wakeWZ[midFil]) >= DZ && safety < 3) {
+    safety++;
+    for (let iz = N_Z - 1; iz >= 1; iz--) {
+      const dst = iz * N_FIL;
+      const src = (iz - 1) * N_FIL;
+      for (let i = 0; i < N_FIL; i++) {
+        wakeWX[dst + i]    = wakeWX[src + i];
+        wakeWY[dst + i]    = wakeWY[src + i];
+        wakeWZ[dst + i]    = wakeWZ[src + i];
+        wakeGamma[dst + i] = wakeGamma[src + i];
+      }
+    }
+    // Advance newly detached row 1 by the exact excess past DZ so there is zero pause
+    const excess = Math.max(0.01, (wakeWZ[2 * N_FIL + midFil] - wakeWZ[midFil]) - DZ);
+    for (let i = 0; i < N_FIL; i++) {
+      wakeWZ[N_FIL + i] += excess;
+    }
+    stepSliceKrasnyVatistas(N_FIL, excess, excess);
+  }
+
+  uploadWakeTexture();
+}
+
+// Smoothly adapt existing wake circulation during mu morphing without visual pop
+function blendWakeGammaForMorph() {
+  const m = MODELS[state.modelKey];
+  if (m.isFan) return;
+  const aero = getAeroMetrics();
+  updateTrailingEdgeBodyCoords();
+  writeRow0FromAircraft(aero);
+  for (let iz = 1; iz < N_Z; iz++) {
+    const base = iz * N_FIL;
+    for (let i = 0; i < N_FIL; i++) {
+      wakeGamma[base + i] += (wakeGamma[i] - wakeGamma[base + i]) * 0.25;
+    }
+  }
+  uploadWakeTexture();
+}
+
+// Exact per-filament swept semi-infinite Krasny-Vatistas Biot-Savart velocity sampler (1:1 aligned to wake)
+function sampleWakeVelocity(wx, wy, wz, out) {
+  const m = MODELS[state.modelKey];
+  if (m.isFan) {
+    const r = Math.hypot(wx, wy) + 1e-4;
+    const rn = r / 2.4;
+    const swirl = state.fanMode === 'bell'
+      ? (rn < 0.72 ? 1.8 * rn : 1.8 * 0.72 * Math.max(0, 1 - (rn - 0.72) / 0.35))
+      : (1.5 * rn * Math.exp(-Math.pow(Math.max(0, rn - 0.95) * 4, 2)));
+    out[0] = (-wy / r) * swirl;
+    out[1] = ( wx / r) * swirl;
+    out[2] = state.fanMode === 'bell' ? 1.24 : 1.0;
+    return;
+  }
+
+  const rc0 = 0.19 + 0.14 * state.mu;
+  const inv2Pi = 1.0 / (2.0 * Math.PI);
+  let ux = 0, uy = 0;
+
+  for (let j = 0; j < N_FIL; j++) {
+    const z0 = wakeWZ[j];
+    const dzj = wz - z0;
+    if (dzj < -3.0) continue;
+
+    // Exact C0 sub-grid row interpolation (handles variable row 0 -> row 1 gap smoothly)
+    const gap01 = Math.max(0.05, wakeWZ[N_FIL + j] - z0);
+    let iz0 = 0, f = 0;
+    if (dzj <= 0) {
+      iz0 = 0; f = 0;
+    } else if (dzj < gap01) {
+      iz0 = 0; f = dzj / gap01;
+    } else {
+      const zIdxF = Math.min(N_Z - 1.001, 1.0 + (dzj - gap01) / DZ);
+      iz0 = Math.floor(zIdxF);
+      f = zIdxF - iz0;
+    }
+
+    const k0 = iz0 * N_FIL + j;
+    const k1 = (iz0 + 1) * N_FIL + j;
+    const gj = wakeGamma[k0] * (1 - f) + wakeGamma[k1] * f;
+    if (Math.abs(gj) < 1e-5) continue;
+
+    const xj = wakeWX[k0] * (1 - f) + wakeWX[k1] * f;
+    const yj = wakeWY[k0] * (1 - f) + wakeWY[k1] * f;
+    const dx = wx - xj, dy = wy - yj;
+    const rc2 = rc0 * rc0 + Math.max(0, dzj) * 0.014;
+    const r2 = dx * dx + dy * dy;
+
+    // Exact 3D semi-infinite trailing-filament factor + Krasny-Vatistas n=2 core
+    const semiInf = 0.5 * (1 + dzj / Math.sqrt(dzj * dzj + r2 + rc2));
+    const fac = (gj * semiInf * inv2Pi) / Math.sqrt(r2 * r2 + rc2 * rc2);
+    ux += -fac * dy;
+    uy +=  fac * dx;
+  }
+  out[0] = ux;
+  out[1] = uy;
+  out[2] = 1.0;
+}
+
+/* ============================================================================
+   4. THREE.JS SCENE & UNIFIED FLUSH-ELEVON WING GEOMETRY (7 MODELS)
+   ============================================================================ */
+const container = document.getElementById('viewport');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  showError('WebGL failed to initialize. Ensure hardware acceleration is enabled in browser settings.\n' + err.message);
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.16;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07090e);
+scene.fog = new THREE.FogExp2(0x07090e, 0.021);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
+camera.position.set(7.4, 3.6, 13.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enableZoom = false; // Handled by custom low-latency logarithmic trackpad/pinch zoom below
+controls.target.set(0, 0.2, 3.4);
+controls.maxDistance = 44;
+controls.minDistance = 1.6;
+
+// Smooth, zero-stickiness logarithmic zoom for laptop trackpad pinch, two-finger scroll & mouse wheel
+let zoomVel = 0.0;
+const zoomOffsetTmp = new THREE.Vector3();
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camGoalPos = null;
+  camGoalTarget = null;
+  let dy = e.deltaY;
+  if (e.deltaMode === 1) dy *= 24;
+  else if (e.deltaMode === 2) dy *= 240;
+  // Pinch-to-zoom on trackpads fires wheel events with ctrlKey=true and small continuous deltaY
+  const gain = e.ctrlKey ? 0.018 : 0.0024;
+  const impulse = Math.max(-0.45, Math.min(0.45, dy * gain));
+  zoomVel = Math.max(-1.6, Math.min(1.6, zoomVel + impulse));
+}, { passive: false });
+
+// Native two-finger touch pinch support for touchscreen laptops/tablets
+let lastPinchDist = 0;
+renderer.domElement.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    lastPinchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && lastPinchDist > 0) {
+    e.preventDefault();
+    camGoalPos = null;
+    camGoalTarget = null;
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    const ratio = lastPinchDist / Math.max(1, dist);
+    zoomVel = Math.max(-1.6, Math.min(1.6, zoomVel + Math.log(ratio) * 1.4));
+    lastPinchDist = dist;
+  }
+}, { passive: false });
+renderer.domElement.addEventListener('touchend', () => { lastPinchDist = 0; }, { passive: true });
+
+scene.add(new THREE.AmbientLight(0x8aa4c8, 0.58));
+const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.9); keyLight.position.set(10, 15, 9); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.95); rimLight.position.set(-10, 5, -12); scene.add(rimLight);
+const fillLight = new THREE.DirectionalLight(0xf0b942, 0.35); fillLight.position.set(0, -8, 6); scene.add(fillLight);
+
+const grid = new THREE.GridHelper(36, 36, 0x1e293b, 0x0f172a);
+grid.position.set(0, -2.8, 5.5);
+scene.add(grid);
+
+const aircraftGroup = new THREE.Group();
+aircraftGroup.rotation.order = 'YXZ';
+scene.add(aircraftGroup);
+
+let wingMesh = null, leftElevonMesh = null, rightElevonMesh = null;
+let fanHubGroup = null, tunnelFanGroup = null;
+const spanloadGroup = new THREE.Group();
+const twistRibsGroup = new THREE.Group();
+const washCurtainGroup = new THREE.Group();
+const forceVecGroup = new THREE.Group();
+const sensorGroup = new THREE.Group();
+aircraftGroup.add(spanloadGroup, twistRibsGroup, washCurtainGroup, forceVecGroup, sensorGroup);
+
+function makeLabel(text, color = '#f0b942', scale = 1.0) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 60;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(7, 9, 14, 0.84)';
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(6, 8, 244, 44, 9); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.font = 'bold 20px JetBrains Mono, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 30);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+  sp.scale.set(1.4 * scale, 0.33 * scale, 1);
+  return sp;
+}
+
+function airfoilXY(u, thickness = 0.11, camber = 0.022) {
+  const yt = 5 * thickness * (0.2969 * Math.sqrt(u) - 0.1260 * u - 0.3516 * u * u + 0.2843 * u * u * u - 0.1015 * u * u * u * u);
+  const yc = camber * 4 * u * (1 - u);
+  return { upper: yc + yt, lower: yc - yt };
+}
+
+function evalWingPoint(eta, u, isUpper, m, aero) {
+  const halfSpan = m.spanVis * 0.5;
+  const sweepRad = (state.invActive ? state.invSweep : m.sweepDeg) * Math.PI / 180;
+  const dihRad = m.dihedralDeg * Math.PI / 180;
+  const taper = state.invActive ? state.invTaper : (m.tipC / m.rootC);
+  const rootC = m.rootC, tipC = rootC * taper;
+  const flexAmp = state.showFlex ? 0.34 * Math.max(0, aero.CL / 0.60) : 0;
+
+  const ae = Math.abs(eta);
+  const x = eta * halfSpan;
+  const chord = state.modelKey === 'ellip'
+    ? rootC * Math.sqrt(Math.max(0.015, 1 - ae * ae))
+    : rootC * (1 - ae) + tipC * ae;
+
+  const zLE = ae * halfSpan * Math.tan(sweepRad) - 0.25 * chord;
+  const yBase = ae * halfSpan * Math.tan(dihRad) + flexAmp * Math.pow(ae, 2.2);
+
+  const twistDeg = computePrandtlTwistDeg(ae, state.mu);
+  const twRad = twistDeg * Math.PI / 180;
+  const cosT = Math.cos(twRad), sinT = Math.sin(twRad);
+
+  const thick = 0.115 * (1 - 0.32 * ae);
+  const camber = 0.025 * (1 - 0.85 * ae) * (0.25 + 0.75 * state.mu);
+  const af = airfoilXY(u, thick, camber);
+  const yLocal = (isUpper ? af.upper : af.lower) * chord;
+  const zLocal = (u - 0.25) * chord;
+
+  const zRot = zLocal * cosT + yLocal * sinT;
+  const yRot = -zLocal * sinT + yLocal * cosT;
+  return { x, y: yBase + yRot, z: zLE + 0.25 * chord + zRot };
+}
+
+// Separate 100% flush airfoil elevon mesh with exact 3D swept & twisted hinge axis
+function buildFlushElevonMesh(side, m, aero) {
+  const etaA = side > 0 ? 0.68 : -0.96;
+  const etaB = side > 0 ? 0.96 : -0.68;
+  const U_HINGE = 0.72;
+  const NS = 16, NC = 14;
+  const pos = [], idx = [];
+
+  for (let i = 0; i <= NS; i++) {
+    const eta = etaA + (i / NS) * (etaB - etaA);
+    for (let j = 0; j <= NC; j++) {
+      const half = NC / 2;
+      let u, isUpper;
+      if (j <= half) {
+        isUpper = true;
+        u = 1.0 - (j / half) * (1.0 - U_HINGE);
+      } else {
+        isUpper = false;
+        u = U_HINGE + ((j - half) / half) * (1.0 - U_HINGE);
+      }
+      const pt = evalWingPoint(eta, u, isUpper, m, aero);
+      pos.push(pt.x, pt.y, pt.z);
+    }
+  }
+  const stride = NC + 1;
+  for (let i = 0; i < NS; i++) {
+    for (let j = 0; j < NC; j++) {
+      const a = i * stride + j, b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1), d = i * stride + (j + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  const posArr = new Float32Array(pos);
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+
+  const pA_u = evalWingPoint(etaA, U_HINGE, true, m, aero);
+  const pA_l = evalWingPoint(etaA, U_HINGE, false, m, aero);
+  const pB_u = evalWingPoint(etaB, U_HINGE, true, m, aero);
+  const pB_l = evalWingPoint(etaB, U_HINGE, false, m, aero);
+  const hA = new THREE.Vector3(0.5 * (pA_u.x + pA_l.x), 0.5 * (pA_u.y + pA_l.y), 0.5 * (pA_u.z + pA_l.z));
+  const hB = new THREE.Vector3(0.5 * (pB_u.x + pB_l.x), 0.5 * (pB_u.y + pB_l.y), 0.5 * (pB_u.z + pB_l.z));
+  const hingeAxis = hB.clone().sub(hA).normalize();
+
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0xe6be5c, metalness: 0.45, roughness: 0.28, side: THREE.DoubleSide
+  }));
+  mesh.userData = {
+    neutralPos: new Float32Array(posArr),
+    hingeAnchor: hA,
+    hingeAxis
+  };
+  return mesh;
+}
+
+// Exact 3D Rodrigues axis-angle rotation around each elevon's swept & twisted hinge axis
+function rotateElevonMesh(mesh, teUpDeg) {
+  if (!mesh || !mesh.userData.neutralPos) return;
+  const { neutralPos, hingeAnchor: a, hingeAxis: k } = mesh.userData;
+  const posAttr = mesh.geometry.attributes.position;
+  const out = posAttr.array;
+
+  const phi = -teUpDeg * Math.PI / 180;
+  const cosP = Math.cos(phi), sinP = Math.sin(phi), oneMC = 1 - cosP;
+
+  for (let i = 0; i < neutralPos.length; i += 3) {
+    const vx = neutralPos[i]     - a.x;
+    const vy = neutralPos[i + 1] - a.y;
+    const vz = neutralPos[i + 2] - a.z;
+
+    const kDotV = k.x * vx + k.y * vy + k.z * vz;
+    const cx = k.y * vz - k.z * vy;
+    const cy = k.z * vx - k.x * vz;
+    const cz = k.x * vy - k.y * vx;
+
+    out[i]     = a.x + vx * cosP + cx * sinP + k.x * kDotV * oneMC;
+    out[i + 1] = a.y + vy * cosP + cy * sinP + k.y * kDotV * oneMC;
+    out[i + 2] = a.z + vz * cosP + cz * sinP + k.z * kDotV * oneMC;
+  }
+  posAttr.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
+}
+
+function buildUnifiedWing(m, aero) {
+  const NS = 84, NC = 28;
+  const U_HINGE = 0.72;
+  const pos = [], idx = [];
+
+  for (let i = 0; i <= NS; i++) {
+    const eta = -1 + (2 * i) / NS;
+    for (let j = 0; j <= NC; j++) {
+      const th = (j / NC) * Math.PI * 2;
+      const u = 0.5 * (1 + Math.cos(th));
+      const pt = evalWingPoint(eta, u, j <= NC / 2, m, aero);
+      pos.push(pt.x, pt.y, pt.z);
+    }
+  }
+  const stride = NC + 1;
+  for (let i = 0; i < NS; i++) {
+    const etaMid = -1 + (2 * (i + 0.5)) / NS;
+    const inElevSpan = Math.abs(etaMid) >= 0.68 && Math.abs(etaMid) <= 0.96;
+    for (let j = 0; j < NC; j++) {
+      const thMid = ((j + 0.5) / NC) * Math.PI * 2;
+      const uMid = 0.5 * (1 + Math.cos(thMid));
+      if (inElevSpan && uMid > U_HINGE) continue;
+      const a = i * stride + j, b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1), d = i * stride + (j + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: state.modelKey === 'ellip' ? 0x94a3b8 : 0xe2e8f0,
+    metalness: 0.28, roughness: 0.32, side: THREE.DoubleSide
+  }));
+
+  const seamMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.9 });
+  for (const side of [-1, 1]) {
+    for (const isUpper of [true, false]) {
+      const pts = [];
+      for (let k = 0; k <= 16; k++) {
+        const p = evalWingPoint(side * (0.68 + (k / 16) * 0.28), U_HINGE, isUpper, m, aero);
+        pts.push(new THREE.Vector3(p.x, p.y + (isUpper ? 0.004 : -0.004), p.z));
+      }
+      mesh.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), seamMat));
+    }
+  }
+  return mesh;
+}
+
+function buildFanModel() {
+  const grp = new THREE.Group();
+  const hubGeo = new THREE.CylinderGeometry(0.68, 0.72, 0.55, 28);
+  hubGeo.rotateX(Math.PI / 2);
+  grp.add(new THREE.Mesh(hubGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 })));
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: state.fanMode === 'bell' ? 0xf0b942 : 0x94a3b8, metalness: 0.35, roughness: 0.35, side: THREE.DoubleSide
+  });
+  for (let b = 0; b < 5; b++) {
+    const bGrp = new THREE.Group();
+    bGrp.rotation.z = (b / 5) * Math.PI * 2;
+    const NR = 16, NC = 8, pos = [], idx = [];
+    for (let i = 0; i <= NR; i++) {
+      const rNorm = i / NR, r = 0.68 + rNorm * 1.75, chord = 0.72 * (0.8 + 0.35 * Math.sin(rNorm * Math.PI));
+      const pitchDeg = state.fanMode === 'bell'
+        ? (rNorm < 0.68 ? 38 - 10 * rNorm : 31.2 - 28 * ((rNorm - 0.68) / 0.32))
+        : (36 - 14 * rNorm);
+      const pRad = pitchDeg * Math.PI / 180;
+      for (let j = 0; j <= NC; j++) {
+        const u = j / NC;
+        pos.push(r, (u - 0.5) * chord * Math.cos(pRad), (u - 0.5) * chord * Math.sin(pRad));
+      }
+    }
+    for (let i = 0; i < NR; i++) {
+      for (let j = 0; j < NC; j++) {
+        const a = i * (NC + 1) + j, b1 = (i + 1) * (NC + 1) + j, c = b1 + 1, d = a + 1;
+        idx.push(a, b1, d, b1, c, d);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    bGrp.add(new THREE.Mesh(g, bladeMat));
+    grp.add(bGrp);
+  }
+  return grp;
+}
+
+function buildTwistRibs(m, aero) {
+  twistRibsGroup.clear();
+  twistRibsGroup.visible = state.showTwist && !m.isFan;
+  if (!twistRibsGroup.visible) return;
+  const stations = [0.0, 0.30, 0.50, 0.71, 0.90, 0.98];
+  const halfSpan = m.spanVis * 0.5;
+  const sweepRad = (state.invActive ? state.invSweep : m.sweepDeg) * Math.PI / 180;
+  const dihRad = m.dihedralDeg * Math.PI / 180;
+  const flexAmp = state.showFlex ? 0.34 * Math.max(0, aero.CL / 0.60) : 0;
+
+  for (const eta of stations) {
+    const pts = [];
+    for (let j = 0; j <= 32; j++) {
+      const p = evalWingPoint(eta, 0.5 * (1 + Math.cos((j / 32) * Math.PI * 2)), j <= 16, m, aero);
+      pts.push(new THREE.Vector3(p.x, p.y, p.z));
+    }
+    const isDUCP = Math.abs(eta - 0.71) < 0.02;
+    twistRibsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: isDUCP ? 0x38bdf8 : 0xf0b942 })));
+    const x = eta * halfSpan, yBase = eta * halfSpan * Math.tan(dihRad) + flexAmp * Math.pow(eta, 2.2), zQC = eta * halfSpan * Math.tan(sweepRad);
+    const chord = m.rootC * (1 - eta) + m.tipC * eta;
+    twistRibsGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, yBase, zQC - 0.42 * chord), new THREE.Vector3(x, yBase, zQC + 0.90 * chord)]),
+      new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 })
+    ));
+    const deg = computePrandtlTwistDeg(eta, state.mu);
+    const sp = makeLabel(`${deg >= 0 ? '+' : ''}${deg.toFixed(1)}°${isDUCP ? ' DUCP' : ''}`, isDUCP ? '#38bdf8' : '#f0b942', 0.72);
+    sp.position.set(x, yBase + 0.40, zQC + 0.12);
+    twistRibsGroup.add(sp);
+  }
+}
+
+function buildWashCurtain(m, aero) {
+  washCurtainGroup.clear();
+  washCurtainGroup.visible = state.showWash && !m.isFan;
+  if (!washCurtainGroup.visible) return;
+  const halfSpan = m.spanVis * 0.5;
+  const sweepRad = (state.invActive ? state.invSweep : m.sweepDeg) * Math.PI / 180;
+  const dihRad = m.dihedralDeg * Math.PI / 180;
+  const flexAmp = state.showFlex ? 0.34 * Math.max(0, aero.CL / 0.60) : 0;
+  const clScale = Math.max(0.25, aero.CL / 0.60);
+
+  for (let i = -12; i <= 12; i++) {
+    const eta = (i / 12) * 0.96, ae = Math.abs(eta);
+    const w = inducedWash(eta, state.mu);
+    const mag = Math.abs(w) * 0.52 * clScale;
+    if (mag < 0.06) continue;
+    const x = eta * halfSpan, y = ae * halfSpan * Math.tan(dihRad) + flexAmp * Math.pow(ae, 2.2) + 0.04;
+    const z = ae * halfSpan * Math.tan(sweepRad) - 0.45;
+    const isUp = w < 0;
+    washCurtainGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, isUp ? 1 : -1, 0), new THREE.Vector3(x, isUp ? y - mag * 0.35 : y + mag * 0.35, z), Math.min(1.3, mag), isUp ? 0xf0b942 : 0x38bdf8, 0.18, 0.10));
+  }
+}
+
+function buildWholeWingSpanload(m, aero) {
+  spanloadGroup.clear();
+  spanloadGroup.visible = state.showSpanload && !m.isFan;
+  if (!spanloadGroup.visible) return;
+
+  const N = 80;
+  const liftScale = (aero.CL / 0.60) * 1.95;
+  const pos = [], col = [], idx = [];
+  const envPts = [], ellipPts = [];
+  const cTmp = new THREE.Color();
+
+  for (let i = 0; i <= N; i++) {
+    const eta = -1 + (2 * i) / N;
+    const basePt = evalWingPoint(eta, 0.25, true, m, aero);
+    const y0 = basePt.y + 0.025;
+
+    const gVal = gammaDistribution(eta, state.mu, state.rollElevon, state.trim);
+    const h = gVal * liftScale;
+    const y1 = y0 + h;
+
+    const wash = inducedWash(eta, state.mu);
+    if (h < -0.01) cTmp.setHex(0xf43f5e);
+    else if (wash < 0) cTmp.setHex(0x34d399);
+    else cTmp.setHex(0xf0b942);
+
+    pos.push(basePt.x, y0, basePt.z, basePt.x, y1, basePt.z);
+    col.push(cTmp.r * 0.32, cTmp.g * 0.32, cTmp.b * 0.32, cTmp.r, cTmp.g, cTmp.b);
+    envPts.push(new THREE.Vector3(basePt.x, y1, basePt.z));
+
+    if (state.mu > 0.05) {
+      const gEllip = Math.sqrt(Math.max(0, 1 - eta * eta));
+      ellipPts.push(new THREE.Vector3(basePt.x, y0 + gEllip * liftScale, basePt.z));
+    }
+
+    if (i < N) {
+      const a = i * 2, b = a + 1, c = a + 3, d = a + 2;
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+
+  const curtainGeo = new THREE.BufferGeometry();
+  curtainGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  curtainGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  curtainGeo.setIndex(idx);
+  spanloadGroup.add(new THREE.Mesh(curtainGeo, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.30,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  })));
+
+  spanloadGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(envPts),
+    new THREE.LineBasicMaterial({ color: 0xfef08a })
+  ));
+
+  if (ellipPts.length > 0) {
+    const ellipLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ellipPts),
+      new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.22, gapSize: 0.14, transparent: true, opacity: 0.55 })
+    );
+    ellipLine.computeLineDistances();
+    spanloadGroup.add(ellipLine);
+  }
+
+  for (let k = -9; k <= 9; k++) {
+    const eta = k * 0.10;
+    const basePt = evalWingPoint(eta, 0.25, true, m, aero);
+    const y0 = basePt.y + 0.025;
+    const h = gammaDistribution(eta, state.mu, state.rollElevon, state.trim) * liftScale;
+    if (Math.abs(h) < 0.06) continue;
+    const wash = inducedWash(eta, state.mu);
+    const colHex = h < 0 ? 0xf43f5e : (wash < 0 ? 0x34d399 : 0xf0b942);
+    spanloadGroup.add(new THREE.ArrowHelper(
+      new THREE.Vector3(0, h >= 0 ? 1 : -1, 0),
+      new THREE.Vector3(basePt.x, y0, basePt.z),
+      Math.abs(h),
+      colHex,
+      Math.min(0.18, Math.abs(h) * 0.32),
+      0.08
+    ));
+  }
+
+  const rootPt = evalWingPoint(0, 0.25, true, m, aero);
+  const rootH = gammaDistribution(0, state.mu, state.rollElevon, state.trim) * liftScale;
+  const lblRoot = makeLabel(`Γ₀ (C_L ${aero.CL.toFixed(2)})`, '#f0b942', 0.68);
+  lblRoot.position.set(rootPt.x, rootPt.y + rootH + (rootH >= 0 ? 0.34 : -0.34), rootPt.z);
+  spanloadGroup.add(lblRoot);
+
+  if (aero.ducp) {
+    for (const side of [-1, 1]) {
+      const dEta = side * aero.ducp;
+      const dPt = evalWingPoint(dEta, 0.25, true, m, aero);
+      const dH = gammaDistribution(dEta, state.mu, state.rollElevon, state.trim) * liftScale;
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      dot.position.set(dPt.x, dPt.y + 0.025 + dH, dPt.z);
+      spanloadGroup.add(dot);
+      if (side > 0) {
+        const lblD = makeLabel(`DUCP ${(aero.ducp * 100).toFixed(1)}%`, '#38bdf8', 0.62);
+        lblD.position.set(dPt.x, dPt.y + dH + 0.36, dPt.z);
+        spanloadGroup.add(lblD);
+      }
+    }
+  }
+
+  const tipPt = evalWingPoint(0.99, 0.25, true, m, aero);
+  const lblTip = makeLabel('Γ = 0', '#34d399', 0.52);
+  lblTip.position.set(tipPt.x, tipPt.y + 0.28, tipPt.z);
+  spanloadGroup.add(lblTip);
+}
+
+// High-visibility 3D volumetric arrow (solid shaft + cone head + additive glow halo)
+function makeBoldArrow(dir, origin, length, hexColor, shaftR = 0.032, headR = 0.11, headL = 0.30, withHalo = false) {
+  const grp = new THREE.Group();
+  const clampedHeadL = Math.min(headL, length * 0.45);
+  const shaftL = Math.max(0.04, length - clampedHeadL);
+  const mat = new THREE.MeshBasicMaterial({ color: hexColor });
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(shaftR, shaftR, shaftL, 10), mat);
+  shaft.position.y = shaftL * 0.5;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(headR, clampedHeadL, 12), mat);
+  head.position.y = shaftL + clampedHeadL * 0.5;
+  grp.add(shaft, head);
+
+  if (withHalo) {
+    const halo = new THREE.Mesh(
+      new THREE.CylinderGeometry(shaftR * 2.2, shaftR * 2.2, shaftL, 10),
+      new THREE.MeshBasicMaterial({
+        color: hexColor, transparent: true, opacity: 0.28,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      })
+    );
+    halo.position.y = shaftL * 0.5;
+    grp.add(halo);
+  }
+
+  grp.position.copy(origin);
+  grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  return grp;
+}
+
+// 3D Outboard Force Vector Triangles at eta = ±0.82 (V_loc, L, Induced Thrust/Drag & Roll-Only Yaw Couple)
+function buildForceVectorTriangles(m, aero) {
+  forceVecGroup.clear();
+  forceVecGroup.visible = state.showVectors && !m.isFan;
+  if (!forceVecGroup.visible) return;
+
+  const halfSpan = m.spanVis * 0.5;
+  const sweepRad = (state.invActive ? state.invSweep : m.sweepDeg) * Math.PI / 180;
+  const dihRad = m.dihedralDeg * Math.PI / 180;
+  const flexAmp = state.showFlex ? 0.34 * Math.max(0, aero.CL / 0.60) : 0;
+  const etaOut = 0.82;
+  const wash = inducedWash(etaOut, state.mu); // <0 = upwash, >0 = downwash
+  const inflowTilt = -wash * 0.25 * Math.max(0.3, aero.CL / 0.60); // >0 = upwash tilt
+
+  const isRolling = Math.abs(state.rollElevon) >= 0.4;
+  const gBase = Math.max(0.08, gammaDistribution(etaOut, state.mu, 0, state.trim));
+
+  for (const side of [-1, 1]) {
+    const x = side * etaOut * halfSpan;
+    const y = etaOut * halfSpan * Math.tan(dihRad) + flexAmp * Math.pow(etaOut, 2.2) + 0.16;
+    const z = etaOut * halfSpan * Math.tan(sweepRad);
+    const origin = new THREE.Vector3(x, y, z);
+
+    const anchor = new THREE.Mesh(
+      new THREE.SphereGeometry(0.072, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    anchor.position.copy(origin);
+    forceVecGroup.add(anchor);
+
+    // Local relative inflow V_loc (tilted UP by outboard upwash for Bell, DOWN for Elliptical)
+    const vDir = new THREE.Vector3(0, Math.sin(inflowTilt), Math.cos(inflowTilt)).normalize();
+    const vStart = origin.clone().addScaledVector(vDir, -1.65);
+    forceVecGroup.add(makeBoldArrow(vDir, vStart, 1.55, inflowTilt > 0 ? 0xf0b942 : 0x38bdf8, 0.024, 0.09, 0.25, false));
+
+    // Exact outboard circulation ratio from Prandtl spanload + elevon deflection
+    const gLocal = gammaDistribution(side * etaOut, state.mu, state.rollElevon, state.trim);
+    const gRatio = Math.max(-0.6, Math.min(2.4, gLocal / gBase));
+    const liftSigned = 1.65 * Math.max(0.3, aero.CL / 0.60) * gRatio;
+    const liftMag = Math.abs(liftSigned);
+
+    if (liftMag > 0.08) {
+      const lSign = liftSigned >= 0 ? 1 : -1;
+      const lDir = new THREE.Vector3(0, lSign * Math.cos(inflowTilt), -lSign * Math.sin(inflowTilt)).normalize();
+      forceVecGroup.add(makeBoldArrow(lDir, origin, Math.min(2.9, liftMag), 0xe2e8f0, 0.026, 0.095, 0.26, false));
+    }
+
+    // Longitudinal component F_z = -L * sin(inflowTilt):
+    // Negative F_z (-Z) = forward Induced Thrust; Positive F_z (+Z) = aft Induced Drag
+    const fz = -Math.sin(inflowTilt) * liftSigned;
+    if (Math.abs(fz) > 0.015) {
+      const isThrust = fz < 0;
+      const isHighLiftWing = isRolling && ((state.rollElevon > 0 && side < 0) || (state.rollElevon < 0 && side > 0));
+      const rollBlend = Math.min(1, Math.abs(state.rollElevon) / 3.5);
+      // Continuous scaling across roll=0 so 3D arrows never pop or snap
+      const fLen = Math.min(3.2, Math.abs(fz) * (2.6 + 1.35 * rollBlend));
+      const fDir = new THREE.Vector3(0, 0, isThrust ? -1 : 1);
+      const fHex = isThrust ? (isRolling ? 0x34d399 : 0x2dd4bf) : 0xf43f5e;
+      const shaftR = 0.032 + (isHighLiftWing ? 0.016 * rollBlend : 0);
+      const headR  = 0.105 + (isHighLiftWing ? 0.040 * rollBlend : 0);
+      forceVecGroup.add(makeBoldArrow(fDir, origin, fLen, fHex, shaftR, headR, 0.34, isRolling && isHighLiftWing));
+
+      if (!isRolling && side < 0) {
+        const txt = isThrust ? 'LOCAL INDUCED THRUST (-Di)' : 'INDUCED DRAG (+Di)';
+        const spF = makeLabel(txt, isThrust ? '#2dd4bf' : '#f43f5e', 0.78);
+        spF.position.set(x, y + 0.32, z + (isThrust ? -fLen - 0.15 : fLen + 0.15));
+        forceVecGroup.add(spF);
+      } else if (isRolling && isHighLiftWing) {
+        const txt = isThrust ? '+Δ THRUST → PROVERSE YAW' : '+Δ DRAG → ADVERSE YAW';
+        const spF = makeLabel(txt, isThrust ? '#34d399' : '#f43f5e', 0.86);
+        spF.position.set(x, y + 0.36, z + (isThrust ? -fLen - 0.15 : fLen + 0.15));
+        forceVecGroup.add(spF);
+      } else if (isRolling && !isHighLiftWing) {
+        const txt = isThrust ? '-Δ THRUST' : 'LOCAL DRAG';
+        const spF = makeLabel(txt, isThrust ? '#94a3b8' : '#f43f5e', 0.62);
+        spF.position.set(x, y + 0.28, z + (isThrust ? -fLen - 0.12 : fLen + 0.12));
+        forceVecGroup.add(spF);
+      }
+    }
+
+    if (side < 0) {
+      const spV = makeLabel(inflowTilt > 0 ? 'UPWASH V_loc' : 'DOWNWASH V_loc', inflowTilt > 0 ? '#f0b942' : '#38bdf8', 0.70);
+      spV.position.set(x, y - 0.42, z - 1.30);
+      forceVecGroup.add(spV);
+    }
+  }
+
+  // Net Yawing Moment Vector at nose — ONLY appears when aircraft is rolling (delta_a != 0)
+  if (isRolling && Math.abs(aero.cn) > 0.08) {
+    const isProverse = aero.cn >= 0;
+    const rollRight = state.rollElevon > 0;
+    const yawRight = rollRight ? isProverse : !isProverse;
+    const noseOrigin = new THREE.Vector3(0, 0.22, -m.rootC * 0.45);
+    const yawLen = Math.min(2.2, Math.max(0.28, (Math.abs(state.rollElevon) / 15) * 2.1));
+    const yawDir = new THREE.Vector3(yawRight ? 1 : -1, 0, 0);
+    const yawHex = isProverse ? 0x34d399 : 0xf43f5e;
+    forceVecGroup.add(makeBoldArrow(yawDir, noseOrigin, yawLen, yawHex, 0.044, 0.135, 0.34, true));
+    const spYaw = makeLabel(isProverse ? 'NET PROVERSE YAW' : 'NET ADVERSE YAW', isProverse ? '#34d399' : '#f43f5e', 0.80);
+    spYaw.position.set((yawRight ? 1 : -1) * (yawLen + 0.45), 0.44, -m.rootC * 0.45);
+    forceVecGroup.add(spYaw);
+  }
+}
+
+function buildSensors(m, aero) {
+  sensorGroup.clear();
+  sensorGroup.visible = state.showSensors && !m.isFan;
+  if (!sensorGroup.visible) return;
+
+  // Right wing FOSS fiber optic lines (Fig 9a)
+  if (m.hasFOSS) {
+    const pts = [];
+    for (let k = 0; k <= 28; k++) {
+      const p = evalWingPoint((k / 28) * 0.96, 0.30, true, m, aero);
+      pts.push(new THREE.Vector3(p.x, p.y + 0.014, p.z));
+    }
+    sensorGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0xf43f5e })
+    ));
+  }
+
+  // Left wing 89 flush EPM pressure ports (Fig 9b: 5 rows + 0.95 tip)
+  if (m.hasPorts) {
+    const pMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const pGeo = new THREE.SphereGeometry(0.022, 6, 6);
+    for (const st of [0.1, 0.3, 0.5, 0.7, 0.9, 0.95]) {
+      const count = st === 0.95 ? 1 : 7;
+      for (let k = 0; k < count; k++) {
+        const u = st === 0.95 ? 0.35 : (0.08 + (k / (count - 1)) * 0.72);
+        const p = evalWingPoint(-st, u, true, m, aero);
+        const dot = new THREE.Mesh(pGeo, pMat);
+        dot.position.set(p.x, p.y + 0.012, p.z);
+        sensorGroup.add(dot);
+      }
+    }
+  }
+}
+
+function rebuildAircraft() {
+  const keep = new Set([spanloadGroup, twistRibsGroup, washCurtainGroup, forceVecGroup, sensorGroup]);
+  for (let i = aircraftGroup.children.length - 1; i >= 0; i--) {
+    const ch = aircraftGroup.children[i];
+    if (!keep.has(ch)) aircraftGroup.remove(ch);
+  }
+  wingMesh = null; leftElevonMesh = null; rightElevonMesh = null;
+  fanHubGroup = null; tunnelFanGroup = null;
+
+  const m = MODELS[state.modelKey];
+  const aero = getAeroMetrics();
+  document.getElementById('modelSpec').textContent = m.spec;
+  document.getElementById('fanControls').style.display = m.isFan ? 'flex' : 'none';
+
+  if (m.isFan) {
+    fanHubGroup = buildFanModel();
+    aircraftGroup.add(fanHubGroup);
+    spanloadGroup.clear();
+    twistRibsGroup.clear();
+    washCurtainGroup.clear();
+    forceVecGroup.clear();
+    sensorGroup.clear();
+    return;
+  }
+
+  wingMesh = buildUnifiedWing(m, aero);
+  rightElevonMesh = buildFlushElevonMesh(1, m, aero);
+  leftElevonMesh  = buildFlushElevonMesh(-1, m, aero);
+  aircraftGroup.add(wingMesh, rightElevonMesh, leftElevonMesh);
+
+  const teUpR = -(state.trim - state.rollElevon);
+  const teUpL = -(state.trim + state.rollElevon);
+  rotateElevonMesh(rightElevonMesh, teUpR);
+  rotateElevonMesh(leftElevonMesh, teUpL);
+
+  if (m.hasPod) {
+    if (state.modelKey === 'pm') {
+      const pod = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.24, 1.05),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.35 })
+      );
+      pod.position.set(0, -0.22, 0.22);
+      aircraftGroup.add(pod);
+    } else {
+      // Prandtl-D4 piloted single-seat pod + carbon V-struts + nose wheel (NASA Fig 7)
+      const podMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.35 });
+      const strutMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3 });
+      const podGeo = new THREE.CapsuleGeometry(0.22, 1.15, 8, 14);
+      podGeo.rotateX(Math.PI / 2);
+      const pod = new THREE.Mesh(podGeo, podMat);
+      pod.position.set(0, -0.58, 0.25);
+      aircraftGroup.add(pod);
+
+      const strutPairs = [
+        [new THREE.Vector3(-0.34, -0.02, -0.10), new THREE.Vector3(-0.12, -0.52, -0.15)],
+        [new THREE.Vector3( 0.34, -0.02, -0.10), new THREE.Vector3( 0.12, -0.52, -0.15)],
+        [new THREE.Vector3(-0.42, -0.02,  0.52), new THREE.Vector3(-0.14, -0.52,  0.60)],
+        [new THREE.Vector3( 0.42, -0.02,  0.52), new THREE.Vector3( 0.14, -0.52,  0.60)]
+      ];
+      for (const [p1, p2] of strutPairs) {
+        const diff = p2.clone().sub(p1);
+        const sMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, diff.length(), 6), strutMat);
+        sMesh.position.copy(p1).addScaledVector(diff, 0.5);
+        sMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
+        aircraftGroup.add(sMesh);
+      }
+
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(0, -0.78, -0.42);
+      aircraftGroup.add(wheel);
+    }
+  }
+
+  if (m.hasSting) {
+    const stingGeo = new THREE.CylinderGeometry(0.06, 0.11, 5.5, 12);
+    stingGeo.rotateX(Math.PI / 2);
+    const sting = new THREE.Mesh(stingGeo, new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.25 }));
+    sting.position.set(0, -0.05, 3.0);
+    aircraftGroup.add(sting);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.24, 12, 48), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.5 }));
+    ring.position.set(0, 0, -7.5);
+    aircraftGroup.add(ring);
+
+    tunnelFanGroup = new THREE.Group();
+    tunnelFanGroup.position.set(0, 0, -7.6);
+    for (let k = 0; k < 6; k++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.44, 0.08), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.6 }));
+      b.rotation.z = (k / 6) * Math.PI * 2;
+      b.position.set(Math.cos(b.rotation.z) * 3.2, Math.sin(b.rotation.z) * 3.2, 0);
+      tunnelFanGroup.add(b);
+    }
+    aircraftGroup.add(tunnelFanGroup);
+  }
+
+  buildWholeWingSpanload(m, aero);
+  buildTwistRibs(m, aero);
+  buildWashCurtain(m, aero);
+  buildForceVectorTriangles(m, aero);
+  buildSensors(m, aero);
+}
+
+/* ============================================================================
+   5. 3D YAW & BANK COMPASS RING (WORLD-FIXED BENEATH AIRCRAFT)
+   ============================================================================ */
+const compassGroup = new THREE.Group();
+compassGroup.position.set(0, -2.2, 0.6);
+scene.add(compassGroup);
+
+const compassRing = new THREE.Mesh(
+  new THREE.RingGeometry(4.4, 4.55, 72),
+  new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+);
+compassRing.rotation.x = -Math.PI / 2;
+compassGroup.add(compassRing);
+
+for (let deg = 0; deg < 360; deg += 15) {
+  const rad = deg * Math.PI / 180;
+  const r0 = deg % 45 === 0 ? 4.05 : 4.25;
+  const pts = [new THREE.Vector3(Math.sin(rad) * r0, 0.01, -Math.cos(rad) * r0), new THREE.Vector3(Math.sin(rad) * 4.55, 0.01, -Math.cos(rad) * 4.55)];
+  compassGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: deg === 0 ? 0xf0b942 : 0x475569 })));
+}
+
+const cmdPtr = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 4), new THREE.MeshBasicMaterial({ color: 0xf0b942 }));
+cmdPtr.rotation.x = -Math.PI / 2;
+const cmdPivot = new THREE.Group();
+cmdPtr.position.set(0, 0.05, -4.85);
+cmdPivot.add(cmdPtr);
+compassGroup.add(cmdPivot);
+
+const nosePtrMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+const nosePtr = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), nosePtrMat);
+nosePtr.rotation.x = -Math.PI / 2;
+const nosePivot = new THREE.Group();
+nosePtr.position.set(0, 0.08, -4.25);
+nosePivot.add(nosePtr);
+compassGroup.add(nosePivot);
+
+/* ============================================================================
+   6. FOUR CONVECTED VORTEX FORMATION LAYERS + HAND-HELD SMOKE WAND
+   ============================================================================ */
+// Layer A: Trailing-Edge Shedding & Rolled-Up Vortex Sheet (World-Space Convected)
+const sheetGeo = new THREE.BufferGeometry();
+const sheetPos = new Float32Array(N_Z * N_FIL * 3);
+const sheetCol = new Float32Array(N_Z * N_FIL * 3);
+const sheetIdx = [];
+for (let iz = 0; iz < N_Z - 1; iz++) {
+  for (let i = 0; i < N_FIL - 1; i++) {
+    const a = iz * N_FIL + i, b = a + 1, c = (iz + 1) * N_FIL + i + 1, d = c - 1;
+    sheetIdx.push(a, b, d, b, c, d);
+  }
+}
+sheetGeo.setAttribute('position', new THREE.BufferAttribute(sheetPos, 3));
+sheetGeo.setAttribute('color', new THREE.BufferAttribute(sheetCol, 3));
+sheetGeo.setIndex(sheetIdx);
+const sheetMesh = new THREE.Mesh(sheetGeo, new THREE.MeshBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.34,
+  side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+scene.add(sheetMesh);
+
+// Pre-allocated core filament lines (updated every frame without GC churn)
+const CORE_FIL_INDICES = [];
+for (let i = 0; i < N_FIL; i += 2) CORE_FIL_INDICES.push(i);
+const filLinePos = new Float32Array(CORE_FIL_INDICES.length * (N_Z - 1) * 6);
+const filLineCol = new Float32Array(CORE_FIL_INDICES.length * (N_Z - 1) * 6);
+const filLineGeo = new THREE.BufferGeometry();
+filLineGeo.setAttribute('position', new THREE.BufferAttribute(filLinePos, 3));
+filLineGeo.setAttribute('color', new THREE.BufferAttribute(filLineCol, 3));
+const filLines = new THREE.LineSegments(filLineGeo, new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+scene.add(filLines);
+
+function updateVortexSheetWorld() {
+  const m = MODELS[state.modelKey];
+  const vis = state.showSheet && !m.isFan;
+  sheetMesh.visible = vis;
+  filLines.visible = vis;
+  if (!vis) return;
+
+  // Smoothly filter peak vorticity normalization so colors never strobe during roll
+  let instMaxStr = 0.08;
+  for (let i = 0; i < N_FIL; i++) instMaxStr = Math.max(instMaxStr, Math.abs(wakeGamma[i]));
+  smoothWakeMaxG += (instMaxStr - smoothWakeMaxG) * 0.12;
+  const maxStr = Math.max(0.08, smoothWakeMaxG);
+
+  const smoothstep = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+
+  for (let iz = 0; iz < N_Z; iz++) {
+    const fade = 1 - (iz / (N_Z - 1)) * 0.84;
+    for (let i = 0; i < N_FIL; i++) {
+      const k = iz * N_FIL + i;
+      sheetPos[k * 3]     = wakeWX[k];
+      sheetPos[k * 3 + 1] = wakeWY[k];
+      sheetPos[k * 3 + 2] = wakeWZ[k];
+
+      const strN = Math.min(1, Math.abs(wakeGamma[k]) / maxStr);
+      const wash = inducedWash(filEta[i], state.mu);
+      const upBlend = smoothstep(0.15, -0.15, wash);
+      const coreBlend = smoothstep(0.38, 0.78, strN);
+
+      const baseR = 0.22 * (1 - upBlend) + 0.94 * upBlend;
+      const baseG = 0.74 * (1 - upBlend) + 0.72 * upBlend;
+      const baseB = 0.97 * (1 - upBlend) + 0.26 * upBlend;
+
+      const r = baseR * (1 - coreBlend) + 0.97 * coreBlend;
+      const g = baseG * (1 - coreBlend) + 0.36 * coreBlend;
+      const b = baseB * (1 - coreBlend) + 0.45 * coreBlend;
+
+      const amp = (0.20 + 0.80 * strN) * fade;
+      sheetCol[k * 3] = r * amp; sheetCol[k * 3 + 1] = g * amp; sheetCol[k * 3 + 2] = b * amp;
+    }
+  }
+  sheetGeo.attributes.position.needsUpdate = true;
+  sheetGeo.attributes.color.needsUpdate = true;
+
+  // Continuous smoothstep alpha & color on core filament lines (zero popping!)
+  let ptr = 0;
+  for (let ci = 0; ci < CORE_FIL_INDICES.length; ci++) {
+    const i = CORE_FIL_INDICES[ci];
+    const wash = inducedWash(filEta[i], state.mu);
+    const upBlend = smoothstep(0.15, -0.15, wash);
+    const baseR = 0.22 * (1 - upBlend) + 0.94 * upBlend;
+    const baseG = 0.74 * (1 - upBlend) + 0.72 * upBlend;
+    const baseB = 0.97 * (1 - upBlend) + 0.26 * upBlend;
+
+    for (let iz = 0; iz < N_Z - 1; iz++) {
+      const k0 = iz * N_FIL + i, k1 = (iz + 1) * N_FIL + i;
+      const strN = Math.min(1, Math.abs(wakeGamma[k0]) / maxStr);
+      const active = smoothstep(0.10, 0.30, strN);
+      const coreBlend = smoothstep(0.45, 0.82, strN);
+      const r = baseR * (1 - coreBlend) + 0.97 * coreBlend;
+      const g = baseG * (1 - coreBlend) + 0.36 * coreBlend;
+      const b = baseB * (1 - coreBlend) + 0.45 * coreBlend;
+      const a = active * (0.25 + 0.72 * strN) * (1 - (iz / N_Z) * 0.85);
+      filLinePos[ptr]     = wakeWX[k0]; filLinePos[ptr + 1] = wakeWY[k0]; filLinePos[ptr + 2] = wakeWZ[k0];
+      filLinePos[ptr + 3] = wakeWX[k1]; filLinePos[ptr + 4] = wakeWY[k1]; filLinePos[ptr + 5] = wakeWZ[k1];
+      filLineCol[ptr]     = r * a; filLineCol[ptr + 1] = g * a; filLineCol[ptr + 2] = b * a;
+      filLineCol[ptr + 3] = r * a; filLineCol[ptr + 4] = g * a; filLineCol[ptr + 5] = b * a;
+      ptr += 6;
+    }
+  }
+  filLineGeo.attributes.position.needsUpdate = true;
+  filLineGeo.attributes.color.needsUpdate = true;
+}
+
+// Layer B: Zero-Flicker Under-to-Over Pressure Curls (L4 Smooth Centroid + Smooth Gliding Arrowheads)
+const CURL_STREAMS = 24, CURL_PTS = 72;
+const curlPos = new Float32Array(CURL_STREAMS * (CURL_PTS - 1) * 6);
+const curlCol = new Float32Array(CURL_STREAMS * (CURL_PTS - 1) * 6);
+const curlGeo = new THREE.BufferGeometry();
+curlGeo.setAttribute('position', new THREE.BufferAttribute(curlPos, 3));
+curlGeo.setAttribute('color', new THREE.BufferAttribute(curlCol, 3));
+const curlLines = new THREE.LineSegments(curlGeo, new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+scene.add(curlLines);
+
+const curlArrows = [];
+const arrowConeGeo = new THREE.ConeGeometry(0.052, 0.17, 6);
+const arrowConeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+for (let i = 0; i < CURL_STREAMS; i++) {
+  const cone = new THREE.Mesh(arrowConeGeo, arrowConeMat);
+  scene.add(cone);
+  curlArrows.push(cone);
+}
+const upVec = new THREE.Vector3(0, 1, 0);
+const dirTmp = new THREE.Vector3();
+const vStartTmp = new THREE.Vector3();
+
+function updatePressureCurl(t, dt = 0.016) {
+  const m = MODELS[state.modelKey];
+  const vis = state.showCurl && !m.isFan;
+  curlLines.visible = vis;
+  for (let i = 0; i < curlArrows.length; i++) curlArrows[i].visible = vis;
+  if (!vis) return;
+
+  const aero = getAeroMetrics();
+  const v1 = [0, 0, 1], v2 = [0, 0, 1];
+  const ds = 0.17;
+  let ptr = 0;
+  aircraftGroup.updateMatrixWorld();
+
+  // C-infinity smooth L4 vorticity-weighted centroid (eliminates discrete argmax jumping!)
+  const calcSmoothCentroid = (side) => {
+    let num = 0, den = 0;
+    for (let i = 0; i < N_FIL; i++) {
+      if ((side > 0 && filEta[i] <= 0.15) || (side < 0 && filEta[i] >= -0.15)) continue;
+      const w = Math.pow(Math.abs(wakeGamma[i]), 4);
+      num += w * Math.abs(filEta[i]);
+      den += w;
+    }
+    return den > 1e-12 ? (num / den) : (0.98 * (1 - state.mu) + 0.707 * state.mu);
+  };
+  const targetR = Math.min(0.985, Math.max(0.50, calcSmoothCentroid(1)));
+  const targetL = Math.min(0.985, Math.max(0.50, calcSmoothCentroid(-1)));
+  const alphaLerp = Math.min(1, dt * 7.0);
+  smoothCoreEtaR += (targetR - smoothCoreEtaR) * alphaLerp;
+  smoothCoreEtaL += (targetL - smoothCoreEtaL) * alphaLerp;
+
+  const smoothstep = (e0, e1, x) => {
+    const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return u * u * (3 - 2 * u);
+  };
+
+  for (let s = 0; s < CURL_STREAMS; s++) {
+    const side = s < CURL_STREAMS / 2 ? 1 : -1;
+    const localIdx = s % (CURL_STREAMS / 2);
+    const frac = localIdx / (CURL_STREAMS / 2); // 0..1
+    const coreEta = side > 0 ? smoothCoreEtaR : smoothCoreEtaL;
+
+    // Continuous smooth blend between tip-wrap (mu=0, coreEta~0.98) and inboard TE roll-up (mu=1, coreEta~0.71)
+    // ZERO branch teleportation and ZERO wing-skin clipping!
+    const tipBlend = smoothstep(0.84, 0.96, coreEta);
+    const etaIn = (coreEta - 0.070 + frac * 0.125);
+    const etaTip = Math.min(0.996, coreEta - 0.040 + frac * 0.048);
+    const seedEta = Math.min(0.996, Math.max(0.35, etaIn * (1 - tipBlend) + etaTip * tipBlend));
+
+    const seedU = 0.99 * (1 - tipBlend) + (0.80 + (localIdx % 3) * 0.08) * tipBlend;
+    const dropY = 0.055 + (localIdx % 3) * 0.045;
+    const aftOffset = 0.065 * (1 - tipBlend) + 0.03 * tipBlend;
+
+    const ptLower = evalWingPoint(side * seedEta, seedU, false, m, aero);
+    vStartTmp.set(ptLower.x, ptLower.y - dropY, ptLower.z + aftOffset);
+    vStartTmp.applyMatrix4(aircraftGroup.matrixWorld);
+
+    let px = vStartTmp.x, py = vStartTmp.y, pz = vStartTmp.z;
+    const arrowPosF = ((t * 14 * state.speed + localIdx * 5.2) % (CURL_PTS - 8)) + 3.0;
+    const arrowIdx = Math.floor(arrowPosF);
+    const arrowFrac = arrowPosF - arrowIdx;
+
+    for (let k = 0; k < CURL_PTS - 1; k++) {
+      sampleWakeVelocity(px, py, pz, v1);
+      const mx = px + v1[0] * ds * 0.5;
+      const my = py + v1[1] * ds * 0.5;
+      const mz = pz + v1[2] * ds * 0.5;
+      sampleWakeVelocity(mx, my, mz, v2);
+
+      const nx = px + v2[0] * ds;
+      const ny = py + v2[1] * ds;
+      const nz = pz + v2[2] * ds;
+
+      curlPos[ptr]     = px; curlPos[ptr + 1] = py; curlPos[ptr + 2] = pz;
+      curlPos[ptr + 3] = nx; curlPos[ptr + 4] = ny; curlPos[ptr + 5] = nz;
+
+      if (k === arrowIdx) {
+        const cone = curlArrows[s];
+        cone.position.set(
+          px + (nx - px) * arrowFrac,
+          py + (ny - py) * arrowFrac,
+          pz + (nz - pz) * arrowFrac
+        );
+        dirTmp.set(nx - px, ny - py, nz - pz).normalize();
+        cone.quaternion.setFromUnitVectors(upVec, dirTmp);
+      }
+
+      const swirl = Math.hypot(v2[0], v2[1]);
+      const hot = Math.min(1, swirl * 0.48);
+      const fade = 1 - k / CURL_PTS;
+      const r = 0.98 * fade, g = (0.86 - hot * 0.48) * fade, b = (0.42 + (1 - hot) * 0.48) * fade;
+      curlCol[ptr]     = r; curlCol[ptr + 1] = g; curlCol[ptr + 2] = b;
+      curlCol[ptr + 3] = r; curlCol[ptr + 4] = g; curlCol[ptr + 5] = b;
+      ptr += 6;
+      px = nx; py = ny; pz = nz;
+    }
+  }
+  curlGeo.attributes.position.needsUpdate = true;
+  curlGeo.attributes.color.needsUpdate = true;
+}
+
+// Hand-Held Smoke Wand (TIP / 71% DUCP / 45% MID)
+const WAND_STREAMS = 16, WAND_PTS = 64;
+const wandPos = new Float32Array(WAND_STREAMS * (WAND_PTS - 1) * 6);
+const wandCol = new Float32Array(WAND_STREAMS * (WAND_PTS - 1) * 6);
+const wandGeo = new THREE.BufferGeometry();
+wandGeo.setAttribute('position', new THREE.BufferAttribute(wandPos, 3));
+wandGeo.setAttribute('color', new THREE.BufferAttribute(wandCol, 3));
+const wandLines = new THREE.LineSegments(wandGeo, new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+scene.add(wandLines);
+
+const nozzleMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.08, 12, 12),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+);
+scene.add(nozzleMesh);
+
+function updateSmokeWand(t) {
+  const m = MODELS[state.modelKey];
+  const vis = state.wandMode !== 'off' && !m.isFan;
+  wandLines.visible = vis;
+  nozzleMesh.visible = vis;
+  if (!vis) return;
+
+  const etaMap = { tip: 0.96, ducp: 0.707, mid: 0.45 };
+  const eta = etaMap[state.wandMode] || 0.96;
+  const aero = getAeroMetrics();
+  const ptLE = evalWingPoint(eta, 0.0, true, m, aero);
+  aircraftGroup.updateMatrixWorld();
+  vStartTmp.set(ptLE.x, ptLE.y + 0.04, ptLE.z - 0.9);
+  vStartTmp.applyMatrix4(aircraftGroup.matrixWorld);
+  nozzleMesh.position.copy(vStartTmp);
+
+  const v1 = [0, 0, 1], v2 = [0, 0, 1], ds = 0.22;
+  let ptr = 0;
+  for (let s = 0; s < WAND_STREAMS; s++) {
+    const ang = (s / WAND_STREAMS) * Math.PI * 2 + t * 1.3;
+    const rad = 0.03 + (s % 3) * 0.04;
+    let px = vStartTmp.x + Math.cos(ang) * rad;
+    let py = vStartTmp.y + Math.sin(ang) * rad;
+    let pz = vStartTmp.z;
+    for (let k = 0; k < WAND_PTS - 1; k++) {
+      sampleWakeVelocity(px, py, pz, v1);
+      sampleWakeVelocity(px + v1[0] * ds * 0.5, py + v1[1] * ds * 0.5, pz + v1[2] * ds * 0.5, v2);
+      const nx = px + v2[0] * ds, ny = py + v2[1] * ds, nz = pz + v2[2] * ds;
+      wandPos[ptr] = px; wandPos[ptr + 1] = py; wandPos[ptr + 2] = pz;
+      wandPos[ptr + 3] = nx; wandPos[ptr + 4] = ny; wandPos[ptr + 5] = nz;
+      const fade = 1 - k / WAND_PTS;
+      const r = 0.35 * fade, g = 0.92 * fade, b = 1.0 * fade;
+      wandCol[ptr] = r; wandCol[ptr + 1] = g; wandCol[ptr + 2] = b;
+      wandCol[ptr + 3] = r; wandCol[ptr + 4] = g; wandCol[ptr + 5] = b;
+      ptr += 6; px = nx; py = ny; pz = nz;
+    }
+  }
+  wandGeo.attributes.position.needsUpdate = true;
+  wandGeo.attributes.color.needsUpdate = true;
+}
+
+// ============================================================================
+// Layer C: GPGPU 8-SLOT RING-BUFFER CURVING SMOKE RIBBONS (6,144 RIBBONS @ 60 FPS)
+// Offloads all Krasny-Vatistas RK2 advection to WebGL2 GPU (tuned for AMD Radeon Vega 7)
+// ============================================================================
+const SIM_W = 96, SIM_H = 64;
+const GPGPU_COUNT = SIM_W * SIM_H; // 6,144 curved 7-segment smoke ribbons (43,008 segments, 1 draw call!)
+const RING_N = 8;
+
+// Wake DataTexture (36 x 44 RGBA32F = ~25 KB — fits 100% inside Vega 7 L1/L2 cache!)
+const wakeTexBuf = new Float32Array(N_Z * N_FIL * 4);
+const wakeDataTex = new THREE.DataTexture(wakeTexBuf, N_FIL, N_Z, THREE.RGBAFormat, THREE.FloatType);
+wakeDataTex.minFilter = THREE.NearestFilter;
+wakeDataTex.magFilter = THREE.NearestFilter;
+wakeDataTex.wrapS = THREE.ClampToEdgeWrapping;
+wakeDataTex.wrapT = THREE.ClampToEdgeWrapping;
+wakeDataTex.generateMipmaps = false;
+
+function uploadWakeTexture() {
+  for (let k = 0; k < N_Z * N_FIL; k++) {
+    const k4 = k * 4;
+    wakeTexBuf[k4]     = wakeWX[k];
+    wakeTexBuf[k4 + 1] = wakeWY[k];
+    wakeTexBuf[k4 + 2] = wakeWZ[k];
+    wakeTexBuf[k4 + 3] = wakeGamma[k];
+  }
+  wakeDataTex.needsUpdate = true;
+}
+
+const isWebGL2 = renderer.capabilities.isWebGL2;
+const hasFloatRT = isWebGL2 && !!renderer.extensions.get('EXT_color_buffer_float');
+const hasHalfFloatRT = isWebGL2 && !!renderer.extensions.get('EXT_color_buffer_half_float');
+const hasEnoughVTex = (renderer.capabilities.maxVertexTextures || 0) >= 10;
+let useGPGPU = (hasFloatRT || hasHalfFloatRT) && hasEnoughVTex;
+let gpgpuTexType = hasFloatRT ? THREE.FloatType : THREE.HalfFloatType;
+
+let gpgpuScene = null, gpgpuCam = null, gpgpuQuad = null;
+let posRT = [null, null], velRT = null, trailRT = [], pingIdx = 0, trailHead = 0, trailFrame = 0;
+let copyMat = null, velMat = null, posMat = null, seedTex = null, initPosTex = null;
+let gpuStreakMesh = null, gpuStreakMat = null;
+
+// Lightweight automatic CPU fallback (only used if WebGL2 float FBO completeness check fails)
+const CPU_PART = 1400;
+const cpuPos = new Float32Array(CPU_PART * 3);
+const cpuStreakPos = new Float32Array(CPU_PART * 6);
+const cpuStreakCol = new Float32Array(CPU_PART * 6);
+let cpuStreakLines = null, cpuStreakGeo = null;
+
+function initCPUFallback() {
+  useGPGPU = false;
+  cpuStreakGeo = new THREE.BufferGeometry();
+  cpuStreakGeo.setAttribute('position', new THREE.BufferAttribute(cpuStreakPos, 3));
+  cpuStreakGeo.setAttribute('color', new THREE.BufferAttribute(cpuStreakCol, 3));
+  cpuStreakLines = new THREE.LineSegments(cpuStreakGeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  scene.add(cpuStreakLines);
+  document.getElementById('hudEngine').textContent = 'CPU 1.4K';
+}
+
+function buildGPGPUPipeline() {
+  if (!useGPGPU) { initCPUFallback(); return; }
+
+  const makeRtOpts = (texType) => ({
+    type: texType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    wrapS: THREE.ClampToEdgeWrapping,
+    wrapT: THREE.ClampToEdgeWrapping,
+    depthBuffer: false,
+    stencilBuffer: false,
+    generateMipmaps: false
+  });
+
+  // Verify actual WebGL2 FBO completeness (protects against strict Windows ANGLE/GPU drivers)
+  const verifyFBO = (rt) => {
+    renderer.setRenderTarget(rt);
+    const gl = renderer.getContext();
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    renderer.setRenderTarget(null);
+    return ok;
+  };
+
+  let testRT = new THREE.WebGLRenderTarget(SIM_W, SIM_H, makeRtOpts(gpgpuTexType));
+  if (!verifyFBO(testRT)) {
+    testRT.dispose();
+    if (gpgpuTexType === THREE.FloatType && hasHalfFloatRT) {
+      gpgpuTexType = THREE.HalfFloatType;
+      testRT = new THREE.WebGLRenderTarget(SIM_W, SIM_H, makeRtOpts(gpgpuTexType));
+      if (!verifyFBO(testRT)) { testRT.dispose(); initCPUFallback(); return; }
+    } else {
+      initCPUFallback();
+      return;
+    }
+  }
+
+  const rtOpts = makeRtOpts(gpgpuTexType);
+  posRT[0] = testRT;
+  posRT[1] = new THREE.WebGLRenderTarget(SIM_W, SIM_H, rtOpts);
+  velRT    = new THREE.WebGLRenderTarget(SIM_W, SIM_H, rtOpts);
+  trailRT  = [];
+  for (let r = 0; r < RING_N; r++) trailRT.push(new THREE.WebGLRenderTarget(SIM_W, SIM_H, rtOpts));
+
+  document.getElementById('hudEngine').textContent = `GPGPU ${(GPGPU_COUNT / 1000).toFixed(1)}K RIBBONS`;
+
+  const seedBuf = new Float32Array(GPGPU_COUNT * 4);
+  for (let i = 0; i < seedBuf.length; i++) seedBuf[i] = Math.random();
+  seedTex = new THREE.DataTexture(seedBuf, SIM_W, SIM_H, THREE.RGBAFormat, THREE.FloatType);
+  seedTex.minFilter = THREE.NearestFilter;
+  seedTex.magFilter = THREE.NearestFilter;
+  seedTex.needsUpdate = true;
+
+  initPosTex = new THREE.DataTexture(new Float32Array(GPGPU_COUNT * 4), SIM_W, SIM_H, THREE.RGBAFormat, THREE.FloatType);
+  initPosTex.minFilter = THREE.NearestFilter;
+  initPosTex.magFilter = THREE.NearestFilter;
+
+  gpgpuScene = new THREE.Scene();
+  gpgpuCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const passVert = `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `;
+
+  copyMat = new THREE.ShaderMaterial({
+    vertexShader: passVert,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uSrc;
+      varying vec2 vUv;
+      void main() { gl_FragColor = texture2D(uSrc, vUv); }
+    `,
+    uniforms: { uSrc: { value: initPosTex } },
+    depthTest: false, depthWrite: false
+  });
+
+  // Pass 1: Krasny-Vatistas (n=2) RK2 Biot-Savart Velocity Evaluation across 36 Lagrangian filaments on GPU
+  velMat = new THREE.ShaderMaterial({
+    vertexShader: passVert,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uPosTex;
+      uniform sampler2D uWakeTex;
+      uniform float uDZ;
+      uniform float uDt;
+      uniform float uFlowSpd;
+      uniform float uMu;
+      uniform float uIsFan;
+      uniform float uFanBell;
+      varying vec2 vUv;
+
+      vec3 evalWakeVel(vec3 pt) {
+        if (uIsFan > 0.5) {
+          float r = length(pt.xy) + 1e-4;
+          float rn = r / 2.4;
+          float swirl = uFanBell > 0.5
+            ? (rn < 0.72 ? 1.8 * rn : 1.8 * 0.72 * max(0.0, 1.0 - (rn - 0.72) / 0.35))
+            : (1.5 * rn * exp(-pow(max(0.0, rn - 0.95) * 4.0, 2.0)));
+          return vec3((-pt.y / r) * swirl, (pt.x / r) * swirl, uFanBell > 0.5 ? 1.24 : 1.0);
+        }
+
+        float ux = 0.0;
+        float uy = 0.0;
+        float rc0 = 0.19 + 0.14 * uMu;
+        const float INV_NFIL = 1.0 / 36.0;
+        const float INV_NZ = 1.0 / 44.0;
+        const float INV_2PI = 0.15915494;
+
+        for (int j = 0; j < 36; j++) {
+          float uF = (float(j) + 0.5) * INV_NFIL;
+          vec4 te0 = texture2D(uWakeTex, vec2(uF, 0.5 * INV_NZ));
+          float dzj = pt.z - te0.z;
+          if (dzj < -3.0) continue;
+
+          vec4 te1 = texture2D(uWakeTex, vec2(uF, 1.5 * INV_NZ));
+          float gap01 = max(0.05, te1.z - te0.z);
+
+          vec4 s;
+          if (dzj <= 0.0) {
+            s = te0;
+          } else if (dzj < gap01) {
+            s = mix(te0, te1, dzj / gap01);
+          } else {
+            float zIdxF = min(42.999, 1.0 + (dzj - gap01) / uDZ);
+            float iz0 = floor(zIdxF);
+            float frac = zIdxF - iz0;
+            vec4 s0 = texture2D(uWakeTex, vec2(uF, (iz0 + 0.5) * INV_NZ));
+            vec4 s1 = texture2D(uWakeTex, vec2(uF, (iz0 + 1.5) * INV_NZ));
+            s = mix(s0, s1, frac);
+          }
+
+          float gj = s.w;
+          if (abs(gj) < 1e-5) continue;
+
+          float dx = pt.x - s.x;
+          float dy = pt.y - s.y;
+          float rc2 = rc0 * rc0 + max(0.0, dzj) * 0.014;
+          float r2 = dx * dx + dy * dy;
+          float semiInf = 0.5 * (1.0 + dzj / sqrt(dzj * dzj + r2 + rc2));
+          float fac = (gj * semiInf * INV_2PI) / sqrt(r2 * r2 + rc2 * rc2);
+          ux += -fac * dy;
+          uy +=  fac * dx;
+        }
+        return vec3(ux, uy, 1.0);
+      }
+
+      void main() {
+        vec3 p = texture2D(uPosTex, vUv).xyz;
+        vec3 v1 = evalWakeVel(p);
+        vec3 mid = p + v1 * (uFlowSpd * uDt * 0.5);
+        vec3 v2 = evalWakeVel(mid);
+        float swirl = length(v2.xy);
+        gl_FragColor = vec4(v2 * uFlowSpd, swirl);
+      }
+    `,
+    uniforms: {
+      uPosTex:  { value: null },
+      uWakeTex: { value: wakeDataTex },
+      uDZ:      { value: DZ },
+      uDt:      { value: 0.016 },
+      uFlowSpd: { value: 6.2 },
+      uMu:      { value: 1.0 },
+      uIsFan:   { value: 0.0 },
+      uFanBell: { value: 1.0 }
+    },
+    depthTest: false, depthWrite: false
+  });
+
+  // Pass 2: Ping-Pong Position Integration & Live Trailing-Edge GPU Respawn
+  posMat = new THREE.ShaderMaterial({
+    vertexShader: passVert,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uPosTex;
+      uniform sampler2D uVelTex;
+      uniform sampler2D uWakeTex;
+      uniform sampler2D uSeedTex;
+      uniform float uDt;
+      uniform float uTime;
+      uniform float uHalfSpan;
+      uniform float uIsFan;
+      varying vec2 vUv;
+
+      void main() {
+        vec4 p = texture2D(uPosTex, vUv);
+        vec4 v = texture2D(uVelTex, vUv);
+        vec3 np = p.xyz + v.xyz * uDt;
+        float age = p.w + uDt * 0.24;
+
+        float maxZ = uIsFan > 0.5 ? 11.5 : 18.2;
+        bool dead = (np.z > maxZ) || (abs(np.x) > 13.5) || (abs(np.y) > 8.5) || (age >= 1.0);
+
+        if (dead) {
+          vec4 sd = texture2D(uSeedTex, vUv);
+          float h1 = fract(sd.x + uTime * 0.173);
+          float h2 = fract(sd.y + uTime * 0.291);
+          float h3 = fract(sd.z + uTime * 0.419);
+
+          if (uIsFan > 0.5) {
+            float ang = h1 * 6.2831853;
+            float rad = 0.5 + sqrt(h2) * 2.1;
+            np = vec3(cos(ang) * rad, sin(ang) * rad, -2.5 - h3 * 1.4);
+          } else if (sd.w < 0.80) {
+            float fIdx = h1 * 34.999;
+            float i0 = floor(fIdx);
+            float frac = fIdx - i0;
+            const float INV_NFIL = 1.0 / 36.0;
+            const float ROW0 = 0.5 / 44.0;
+            vec3 te0 = texture2D(uWakeTex, vec2((i0 + 0.5) * INV_NFIL, ROW0)).xyz;
+            vec3 te1 = texture2D(uWakeTex, vec2((i0 + 1.5) * INV_NFIL, ROW0)).xyz;
+            vec3 te = mix(te0, te1, frac);
+            np = te + vec3((h2 - 0.5) * 0.08, (h3 - 0.5) * 0.10, -fract(sd.x + h3) * 0.28);
+          } else {
+            np = vec3((h1 * 2.0 - 1.0) * uHalfSpan * 1.05, (h2 - 0.5) * 0.85, -2.8 - h3 * 1.5);
+          }
+          age = 0.0;
+        }
+        gl_FragColor = vec4(np, age);
+      }
+    `,
+    uniforms: {
+      uPosTex:   { value: null },
+      uVelTex:   { value: velRT.texture },
+      uWakeTex:  { value: wakeDataTex },
+      uSeedTex:  { value: seedTex },
+      uDt:       { value: 0.016 },
+      uTime:     { value: 0.0 },
+      uHalfSpan: { value: 5.7 },
+      uIsFan:    { value: 0.0 }
+    },
+    depthTest: false, depthWrite: false
+  });
+
+  gpgpuQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat);
+  gpgpuScene.add(gpgpuQuad);
+
+  // Build 7-segment curved ribbon InstancedBufferGeometry (8 ring stations x 2 edges = 16 verts, 14 tris)
+  const instGeo = new THREE.InstancedBufferGeometry();
+  const baseVerts = [];
+  const baseIdx = [];
+  for (let r = 0; r < RING_N; r++) {
+    baseVerts.push(r, -0.5, 0, r, 0.5, 0);
+    if (r < RING_N - 1) {
+      const a = r * 2, b = a + 1, c = a + 3, d = a + 2;
+      baseIdx.push(a, d, b, b, d, c);
+    }
+  }
+  instGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(baseVerts), 3));
+  instGeo.setIndex(baseIdx);
+
+  const simUvs = new Float32Array(GPGPU_COUNT * 2);
+  let pIdx = 0;
+  for (let iy = 0; iy < SIM_H; iy++) {
+    for (let ix = 0; ix < SIM_W; ix++) {
+      simUvs[pIdx++] = (ix + 0.5) / SIM_W;
+      simUvs[pIdx++] = (iy + 0.5) / SIM_H;
+    }
+  }
+  instGeo.setAttribute('aSimUv', new THREE.InstancedBufferAttribute(simUvs, 2));
+  instGeo.instanceCount = GPGPU_COUNT;
+
+  gpuStreakMat = new THREE.ShaderMaterial({
+    vertexShader: `
+      precision highp float;
+      attribute vec2 aSimUv;
+      uniform sampler2D uRing0;
+      uniform sampler2D uRing1;
+      uniform sampler2D uRing2;
+      uniform sampler2D uRing3;
+      uniform sampler2D uRing4;
+      uniform sampler2D uRing5;
+      uniform sampler2D uRing6;
+      uniform sampler2D uRing7;
+      uniform sampler2D uVelTex;
+      uniform float uFlowSpd;
+      varying vec3 vColor;
+      varying float vAlpha;
+      varying float vAlong;
+      varying float vAcross;
+
+      void main() {
+        vec4 r0 = texture2D(uRing0, aSimUv);
+        vec4 vData = texture2D(uVelTex, aSimUv);
+        float age = r0.w;
+        vec3 vel = vData.xyz;
+        float swirl = vData.w;
+
+        vec3 pts[8];
+        pts[0] = r0.xyz;
+        pts[1] = texture2D(uRing1, aSimUv).xyz;
+        pts[2] = texture2D(uRing2, aSimUv).xyz;
+        pts[3] = texture2D(uRing3, aSimUv).xyz;
+        pts[4] = texture2D(uRing4, aSimUv).xyz;
+        pts[5] = texture2D(uRing5, aSimUv).xyz;
+        pts[6] = texture2D(uRing6, aSimUv).xyz;
+        pts[7] = texture2D(uRing7, aSimUv).xyz;
+
+        // Collapse older trail nodes seamlessly across any particle respawn jump
+        bool broken = false;
+        for (int k = 1; k < 8; k++) {
+          if (broken || length(pts[k] - pts[k - 1]) > 1.25) {
+            broken = true;
+            pts[k] = pts[k - 1];
+          }
+        }
+
+        // Constant-loop selection (100% WebGL2 / ANGLE / AMD compliant)
+        int idx = int(position.x + 0.5);
+        vec3 curP = pts[0];
+        vec3 fwdP = pts[0];
+        vec3 bckP = pts[1];
+        for (int k = 0; k < 8; k++) {
+          if (k == idx) {
+            curP = pts[k];
+            fwdP = (k == 0) ? pts[0] : pts[k - 1];
+            bckP = (k == 7) ? pts[7] : pts[k + 1];
+          }
+        }
+
+        vec3 tangent = fwdP - bckP;
+        float tanLen = length(tangent);
+        vec3 segDir = tanLen > 1e-4 ? (tangent / tanLen) : normalize(vel + vec3(0.0, 0.0, 1.0));
+        vec3 viewDir = normalize(cameraPosition - curP);
+        vec3 side = normalize(cross(segDir, viewDir) + vec3(1e-4, 0.0, 0.0));
+
+        float along = 1.0 - (position.x / 7.0); // 1.0 at head -> 0.0 at tail
+        float width = mix(0.026, 0.056, clamp(swirl * 0.45, 0.0, 1.0)) * (0.28 + 0.72 * along);
+        vec3 worldPos = curP + side * (position.y * width);
+
+        float vyNorm = vel.y / max(0.5, uFlowSpd);
+        vec3 colDown = vec3(0.24, 0.78, 1.00);
+        vec3 colUp   = vec3(0.98, 0.75, 0.26);
+        vec3 colCore = vec3(1.00, 0.42, 0.52);
+        vec3 baseCol = mix(colDown, colUp, smoothstep(0.01, 0.14, vyNorm));
+        vColor = mix(baseCol, colCore, smoothstep(0.75, 1.35, swirl));
+
+        float zFade = smoothstep(-3.4, -1.2, curP.z) * (1.0 - smoothstep(13.5, 18.2, curP.z));
+        float lifeFade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.78, 1.0, age));
+        float bri = 0.42 + min(0.58, swirl * 0.42);
+        vAlpha = zFade * lifeFade * bri * 0.72;
+        vAlong = along;
+        vAcross = position.y;
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec3 vColor;
+      varying float vAlpha;
+      varying float vAlong;
+      varying float vAcross;
+      void main() {
+        float coreGlow = exp(-vAcross * vAcross * 7.5);
+        float taper = smoothstep(0.0, 0.35, vAlong) * (1.0 - smoothstep(0.88, 1.0, vAlong) * 0.25);
+        float a = clamp(vAlpha * coreGlow * taper, 0.0, 1.0);
+        if (a < 0.012) discard;
+        // NOTE: AdditiveBlending already multiplies RGB by SRC_ALPHA — do NOT multiply vColor by a here!
+        gl_FragColor = vec4(vColor * 1.35, a);
+      }
+    `,
+    uniforms: {
+      uRing0:   { value: posRT[0].texture },
+      uRing1:   { value: trailRT[0].texture },
+      uRing2:   { value: trailRT[1].texture },
+      uRing3:   { value: trailRT[2].texture },
+      uRing4:   { value: trailRT[3].texture },
+      uRing5:   { value: trailRT[4].texture },
+      uRing6:   { value: trailRT[5].texture },
+      uRing7:   { value: trailRT[6].texture },
+      uVelTex:  { value: velRT.texture },
+      uFlowSpd: { value: 6.2 }
+    },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  gpuStreakMesh = new THREE.Mesh(instGeo, gpuStreakMat);
+  gpuStreakMesh.frustumCulled = false;
+  scene.add(gpuStreakMesh);
+}
+
+function resetParticlesAll() {
+  const m = MODELS[state.modelKey];
+  if (!useGPGPU) {
+    for (let i = 0; i < CPU_PART; i++) {
+      if (m.isFan) {
+        const ang = Math.random() * Math.PI * 2, rad = 0.5 + Math.sqrt(Math.random()) * 2.1;
+        cpuPos[i * 3] = Math.cos(ang) * rad; cpuPos[i * 3 + 1] = Math.sin(ang) * rad; cpuPos[i * 3 + 2] = -2.5 + Math.random() * 14;
+      } else {
+        const iz = Math.floor(Math.random() * (N_Z - 1)), fi = Math.floor(Math.random() * N_FIL), k = iz * N_FIL + fi;
+        cpuPos[i * 3] = wakeWX[k] + (Math.random() - 0.5) * 0.16;
+        cpuPos[i * 3 + 1] = wakeWY[k] + (Math.random() - 0.5) * 0.16;
+        cpuPos[i * 3 + 2] = wakeWZ[k] + (Math.random() - 0.5) * DZ;
+      }
+    }
+    return;
+  }
+
+  const arr = initPosTex.image.data;
+  for (let i = 0; i < GPGPU_COUNT; i++) {
+    const i4 = i * 4;
+    if (m.isFan) {
+      const ang = Math.random() * Math.PI * 2, rad = 0.5 + Math.sqrt(Math.random()) * 2.1;
+      arr[i4] = Math.cos(ang) * rad; arr[i4 + 1] = Math.sin(ang) * rad; arr[i4 + 2] = -2.5 + Math.random() * 13.5;
+    } else if (Math.random() < 0.80) {
+      const iz = Math.floor(Math.random() * (N_Z - 1)), fi = Math.floor(Math.random() * N_FIL), k = iz * N_FIL + fi;
+      arr[i4]     = wakeWX[k] + (Math.random() - 0.5) * 0.18;
+      arr[i4 + 1] = wakeWY[k] + (Math.random() - 0.5) * 0.18;
+      arr[i4 + 2] = wakeWZ[k] + (Math.random() - 0.5) * DZ;
+    } else {
+      const halfSpan = m.spanVis * 0.5 * 1.05;
+      arr[i4]     = (Math.random() * 2 - 1) * halfSpan;
+      arr[i4 + 1] = (Math.random() - 0.5) * 0.90;
+      arr[i4 + 2] = -2.8 + Math.random() * 3.5;
+    }
+    arr[i4 + 3] = Math.random();
+  }
+  initPosTex.needsUpdate = true;
+
+  // Blit initial positions into ping-pong buffers & all 8 ring trail slots
+  gpgpuQuad.material = copyMat;
+  copyMat.uniforms.uSrc.value = initPosTex;
+  renderer.setRenderTarget(posRT[0]); renderer.render(gpgpuScene, gpgpuCam);
+  renderer.setRenderTarget(posRT[1]); renderer.render(gpgpuScene, gpgpuCam);
+  for (let r = 0; r < RING_N; r++) {
+    renderer.setRenderTarget(trailRT[r]);
+    renderer.render(gpgpuScene, gpgpuCam);
+  }
+  renderer.setRenderTarget(null);
+  pingIdx = 0;
+  trailHead = 0;
+  trailFrame = 0;
+}
+
+function stepGPGPUParticles(dt, t) {
+  const m = MODELS[state.modelKey];
+  const flowSpd = 6.2 * state.speed;
+
+  if (!useGPGPU) {
+    cpuStreakLines.visible = state.showSmoke;
+    if (!state.showSmoke) return;
+    const hdt = dt * 0.5;
+    for (let i = 0; i < CPU_PART; i++) {
+      const x = cpuPos[i * 3], y = cpuPos[i * 3 + 1], z = cpuPos[i * 3 + 2];
+      sampleWakeVelocity(x, y, z, velTmp1);
+      sampleWakeVelocity(x + velTmp1[0] * flowSpd * hdt, y + velTmp1[1] * flowSpd * hdt, z + velTmp1[2] * flowSpd * hdt, velTmp2);
+      const vx = velTmp2[0] * flowSpd, vy = velTmp2[1] * flowSpd, vz = velTmp2[2] * flowSpd;
+      const nx = x + vx * dt, ny = y + vy * dt, nz = z + vz * dt;
+      const stretch = 0.075 * state.speed;
+      cpuStreakPos[i * 6] = x - vx * stretch; cpuStreakPos[i * 6 + 1] = y - vy * stretch; cpuStreakPos[i * 6 + 2] = z - vz * stretch;
+      cpuStreakPos[i * 6 + 3] = nx; cpuStreakPos[i * 6 + 4] = ny; cpuStreakPos[i * 6 + 5] = nz;
+      const swirl = Math.hypot(velTmp2[0], velTmp2[1]), up = velTmp2[1] > 0.05, core = swirl > 1.15;
+      const fade = Math.max(0, 1 - Math.max(0, z - 12.5) / 6.0) * Math.min(1, (z + 3.2) / 1.4);
+      const bri = (0.38 + Math.min(0.62, swirl * 0.48)) * fade;
+      const r = core ? 0.98 : (up ? 0.96 : 0.24), g = core ? 0.38 : (up ? 0.74 : 0.78), b = core ? 0.48 : (up ? 0.28 : 1.0);
+      cpuStreakCol[i * 6] = r * bri * 0.35; cpuStreakCol[i * 6 + 1] = g * bri * 0.35; cpuStreakCol[i * 6 + 2] = b * bri * 0.35;
+      cpuStreakCol[i * 6 + 3] = r * bri; cpuStreakCol[i * 6 + 4] = g * bri; cpuStreakCol[i * 6 + 5] = b * bri;
+      if (nz > (m.isFan ? 11.5 : 18.2) || Math.abs(nx) > 13 || Math.abs(ny) > 8) {
+        const f = Math.random() * (N_FIL - 1), i0 = Math.floor(f), tr = f - i0;
+        cpuPos[i * 3] = wakeWX[i0] * (1 - tr) + wakeWX[i0 + 1] * tr;
+        cpuPos[i * 3 + 1] = wakeWY[i0] * (1 - tr) + wakeWY[i0 + 1] * tr;
+        cpuPos[i * 3 + 2] = wakeWZ[i0] * (1 - tr) + wakeWZ[i0 + 1] * tr;
+      } else {
+        cpuPos[i * 3] = nx; cpuPos[i * 3 + 1] = ny; cpuPos[i * 3 + 2] = nz;
+      }
+    }
+    cpuStreakGeo.attributes.position.needsUpdate = true;
+    cpuStreakGeo.attributes.color.needsUpdate = true;
+    return;
+  }
+
+  gpuStreakMesh.visible = state.showSmoke;
+  if (!state.showSmoke) return;
+
+  const readRT = posRT[pingIdx];
+  const writeRT = posRT[1 - pingIdx];
+
+  // Pass 1: Krasny-Vatistas RK2 velocity texture
+  velMat.uniforms.uPosTex.value = readRT.texture;
+  velMat.uniforms.uDt.value = dt;
+  velMat.uniforms.uFlowSpd.value = flowSpd;
+  velMat.uniforms.uMu.value = state.mu;
+  velMat.uniforms.uIsFan.value = m.isFan ? 1.0 : 0.0;
+  velMat.uniforms.uFanBell.value = state.fanMode === 'bell' ? 1.0 : 0.0;
+  gpgpuQuad.material = velMat;
+  renderer.setRenderTarget(velRT);
+  renderer.render(gpgpuScene, gpgpuCam);
+
+  // Pass 2: Ping-pong position integration + GPU trailing-edge respawn
+  posMat.uniforms.uPosTex.value = readRT.texture;
+  posMat.uniforms.uVelTex.value = velRT.texture;
+  posMat.uniforms.uDt.value = dt;
+  posMat.uniforms.uTime.value = t;
+  posMat.uniforms.uHalfSpan.value = m.spanVis * 0.5;
+  posMat.uniforms.uIsFan.value = m.isFan ? 1.0 : 0.0;
+  gpgpuQuad.material = posMat;
+  renderer.setRenderTarget(writeRT);
+  renderer.render(gpgpuScene, gpgpuCam);
+
+  // Snapshot into 8-slot history ring every 2nd frame for long (~1.4m) genuinely curving 3D ribbons
+  trailFrame++;
+  if (trailFrame % 2 === 0) {
+    trailHead = (trailHead + 1) % RING_N;
+    copyMat.uniforms.uSrc.value = writeRT.texture;
+    gpgpuQuad.material = copyMat;
+    renderer.setRenderTarget(trailRT[trailHead]);
+    renderer.render(gpgpuScene, gpgpuCam);
+  }
+
+  renderer.setRenderTarget(null);
+  pingIdx = 1 - pingIdx;
+
+  // Bind live head (uRing0) + 7 recent curving history slices (uRing1..uRing7) to single instanced draw call
+  const u = gpuStreakMat.uniforms;
+  u.uRing0.value = writeRT.texture;
+  u.uRing1.value = trailRT[trailHead].texture;
+  u.uRing2.value = trailRT[(trailHead + RING_N - 1) % RING_N].texture;
+  u.uRing3.value = trailRT[(trailHead + RING_N - 2) % RING_N].texture;
+  u.uRing4.value = trailRT[(trailHead + RING_N - 3) % RING_N].texture;
+  u.uRing5.value = trailRT[(trailHead + RING_N - 4) % RING_N].texture;
+  u.uRing6.value = trailRT[(trailHead + RING_N - 5) % RING_N].texture;
+  u.uRing7.value = trailRT[(trailHead + RING_N - 6) % RING_N].texture;
+  u.uVelTex.value = velRT.texture;
+  u.uFlowSpd.value = flowSpd;
+}
+
+buildGPGPUPipeline();
+
+// Layer D: Movable Laser PIV Vapor-Screen Cross-Section (380 Swirling Tracers)
+const pivGroup = new THREE.Group();
+scene.add(pivGroup);
+pivGroup.add(new THREE.Mesh(new THREE.PlaneGeometry(13.6, 5.2), new THREE.MeshBasicMaterial({
+  color: 0x38bdf8, transparent: true, opacity: 0.055, side: THREE.DoubleSide, depthWrite: false
+})));
+pivGroup.add(new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.PlaneGeometry(13.6, 5.2)),
+  new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+));
+const N_PIV = 380;
+const pivPts = new Float32Array(N_PIV * 2);
+const pivPos = new Float32Array(N_PIV * 6);
+const pivCol = new Float32Array(N_PIV * 6);
+for (let i = 0; i < N_PIV; i++) {
+  pivPts[i * 2] = (Math.random() - 0.5) * 12.6;
+  pivPts[i * 2 + 1] = (Math.random() - 0.5) * 4.6;
+}
+const pivGeo = new THREE.BufferGeometry();
+pivGeo.setAttribute('position', new THREE.BufferAttribute(pivPos, 3));
+pivGeo.setAttribute('color', new THREE.BufferAttribute(pivCol, 3));
+pivGroup.add(new THREE.LineSegments(pivGeo, new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false
+})));
+
+function updatePIV(dt) {
+  const m = MODELS[state.modelKey];
+  pivGroup.visible = state.showPiv && !m.isFan;
+  if (!pivGroup.visible) return;
+  const zPos = 1.1 + state.pivZ * m.spanVis;
+  pivGroup.position.set(0, 0.2, zPos);
+  const vel = [0, 0, 1];
+  for (let i = 0; i < N_PIV; i++) {
+    const x = pivPts[i * 2], y = pivPts[i * 2 + 1];
+    sampleWakeVelocity(x, y + 0.2, zPos, vel);
+    const vx = vel[0] * 0.95, vy = vel[1] * 0.95;
+    const nx = x + vx * dt * state.speed * 1.4, ny = y + vy * dt * state.speed * 1.4;
+    pivPos[i * 6] = x; pivPos[i * 6 + 1] = y; pivPos[i * 6 + 2] = 0.01;
+    pivPos[i * 6 + 3] = x + vx * 0.24; pivPos[i * 6 + 4] = y + vy * 0.24; pivPos[i * 6 + 5] = 0.01;
+
+    const spd = Math.hypot(vx, vy), up = vy > 0;
+    const r = spd > 1.3 ? 0.96 : (up ? 0.94 : 0.22);
+    const g = spd > 1.3 ? 0.35 : (up ? 0.72 : 0.78);
+    const b = spd > 1.3 ? 0.45 : (up ? 0.26 : 0.98);
+    const a = Math.min(1, 0.3 + spd * 0.55);
+    pivCol[i * 6] = r * a * 0.4; pivCol[i * 6 + 1] = g * a * 0.4; pivCol[i * 6 + 2] = b * a * 0.4;
+    pivCol[i * 6 + 3] = r * a; pivCol[i * 6 + 4] = g * a; pivCol[i * 6 + 5] = b * a;
+
+    if (Math.abs(nx) > 6.5 || Math.abs(ny) > 2.4 || Math.random() < 0.015) {
+      pivPts[i * 2] = (Math.random() - 0.5) * 12.2; pivPts[i * 2 + 1] = (Math.random() - 0.5) * 4.4;
+    } else {
+      pivPts[i * 2] = nx; pivPts[i * 2 + 1] = ny;
+    }
+  }
+  pivGeo.attributes.position.needsUpdate = true;
+  pivGeo.attributes.color.needsUpdate = true;
+}
+
+/* ============================================================================
+   7. LIVE 2D "UPWASH -> PROVERSE YAW" AIRFOIL INSPECTOR (BOTTOM-RIGHT)
+   ============================================================================ */
+const inspCanvas = document.getElementById('inspCanvas');
+const inspCtx = inspCanvas.getContext('2d');
+
+function drawInspector2D(t) {
+  const el = document.getElementById('inspector');
+  if (el.classList.contains('collapsed') || MODELS[state.modelKey].isFan) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = inspCanvas.getBoundingClientRect();
+  if (rect.width < 10) return;
+  const targetW = Math.round(rect.width * dpr);
+  const targetH = Math.round(rect.height * dpr);
+  // Only reallocate canvas backing store on actual resize (prevents 60Hz compositor flicker)
+  if (inspCanvas.width !== targetW || inspCanvas.height !== targetH) {
+    inspCanvas.width = targetW;
+    inspCanvas.height = targetH;
+  }
+  const ctx = inspCtx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const aero = getAeroMetrics();
+  const wash = inducedWash(0.82, state.mu); // <0 = upwash, >0 = downwash
+  // Visual inflow angle (exaggerated slightly so the lift-tilt triangle is immediately readable)
+  const inflowAng = -wash * 0.34 * Math.max(0.38, aero.CL / 0.6);
+
+  const drawArrow = (x1, y1, x2, y2, col, lw = 2.2, headLen = 10, glowBlur = 0, alpha = 1.0) => {
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (glowBlur > 0.2) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = glowBlur;
+    }
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(ang - 0.42), y2 - headLen * Math.sin(ang - 0.42));
+    ctx.lineTo(x2 - headLen * Math.cos(ang + 0.42), y2 - headLen * Math.sin(ang + 0.42));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  };
+
+  const drawSection = (cx, cy, label, teDownDeg, liftScale, sideSign) => {
+    // 1. Animated Upwash / Downwash Inflow Streamlines
+    ctx.strokeStyle = inflowAng > 0 ? 'rgba(240,185,66,0.48)' : 'rgba(56,189,248,0.48)';
+    ctx.lineWidth = 1.3;
+    const phase = (t * 48 * state.speed) % 18;
+    for (let k = -2; k <= 2; k++) {
+      const yOff = k * 15;
+      ctx.setLineDash([7, 11]); ctx.lineDashOffset = -phase;
+      ctx.beginPath();
+      ctx.moveTo(cx - 86, cy + yOff + Math.sin(inflowAng) * 66);
+      ctx.quadraticCurveTo(cx - 10, cy + yOff, cx + 82, cy + yOff - Math.sin(inflowAng) * 32);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // 2. Wing Airfoil Cross-Section (positioned slightly aft so forward thrust shoots cleanly out of LE)
+    const chord = 64;
+    const acX = cx + 8;
+    const acY = cy + 6;
+    ctx.save();
+    ctx.translate(acX, acY);
+    ctx.rotate(-computePrandtlTwistDeg(0.82, state.mu) * Math.PI / 180 * 0.45);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(-chord * 0.34, 0);
+    ctx.quadraticCurveTo(-chord * 0.08, -9.5, chord * 0.38, -3);
+    ctx.lineTo(chord * 0.38, 3);
+    ctx.quadraticCurveTo(-chord * 0.08, 7, -chord * 0.34, 0);
+    ctx.closePath(); ctx.fill();
+
+    // Flush integrated gold elevon aft of 72% chord
+    ctx.save();
+    ctx.translate(chord * 0.38, 0);
+    ctx.rotate(teDownDeg * Math.PI / 180 * 1.45);
+    ctx.fillStyle = '#f0b942';
+    ctx.beginPath();
+    ctx.moveTo(0, -3); ctx.lineTo(chord * 0.28, 0); ctx.lineTo(0, 3);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // 3. Vector Force Decomposition Triangle coming directly out of the wing's aerodynamic center
+    const Llen = 48 * liftScale;
+    const lx = acX - Math.sin(inflowAng) * Llen;
+    const ly = acY - Math.cos(inflowAng) * Llen;
+
+    // Dashed vertical reference & right-angle decomposition connector
+    ctx.save();
+    ctx.strokeStyle = 'rgba(226,232,240,0.32)';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(acX, acY); ctx.lineTo(acX, ly);
+    ctx.moveTo(acX, ly); ctx.lineTo(lx, ly);
+    ctx.stroke();
+    ctx.restore();
+
+    // Local Lift Vector L (perpendicular to Upwash/Downwash V_loc)
+    const lAlpha = Math.min(1, Math.max(0, (Math.abs(Llen) - 1.5) / 6.0));
+    if (lAlpha > 0.02) {
+      drawArrow(acX, acY, lx, ly, '#e2e8f0', 2.4, 8, 0, lAlpha);
+      ctx.save();
+      ctx.globalAlpha = lAlpha;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 9.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('L', lx + (inflowAng >= 0 ? -12 : 5), ly + 3);
+      ctx.restore();
+    }
+
+    // 4. Strictly Continuous Longitudinal Induced Force Vector (ZERO binary step jumps or flicker!)
+    const rawFx = lx - acX;
+    const thrustMag = Math.min(82, Math.abs(rawFx) * 4.4);
+    const arrowAlpha = Math.min(1, Math.max(0, (thrustMag - 1.2) / 7.5));
+
+    if (arrowAlpha > 0.02) {
+      const isThrust = rawFx < 0;
+      const rollNorm = Math.min(1, Math.abs(state.rollElevon) / 5.0);
+      // Smooth continuous highlight on the rising (higher-lift) wing: +1 on high wing, 0 at level/low
+      const highBias = Math.max(0, Math.min(1, (-sideSign * state.rollElevon) / 6.0));
+
+      // Smoothly interpolate color, thickness, arrowhead & glow with ZERO discontinuities
+      const col = isThrust
+        ? (highBias > 0.05 ? `rgb(${Math.round(45 + 7 * highBias)}, ${Math.round(212 - 1 * highBias)}, ${Math.round(191 - 38 * highBias)})` : '#2dd4bf')
+        : '#f43f5e';
+      const lw = 2.8 + 1.8 * highBias;
+      const hLen = 8.5 + 3.8 * highBias;
+      const glow = 12.0 * highBias;
+      const endX = acX + (isThrust ? -thrustMag : thrustMag);
+
+      drawArrow(acX, acY, endX, acY, col, lw, hLen, glow, arrowAlpha);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(acX, acY, 3.0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, arrowAlpha * 1.15);
+      ctx.fillStyle = col;
+      ctx.font = 'bold 9.2px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      // Fixed stable label anchor below the aerodynamic center so text never jitters horizontally
+      const lblX = cx + (isThrust ? -10 : 14);
+      let forceTxt;
+      if (rollNorm < 0.15) {
+        forceTxt = isThrust ? 'INDUCED THRUST (-Di)' : 'INDUCED DRAG (+Di)';
+      } else if (highBias > 0.15) {
+        forceTxt = isThrust ? '+Δ THRUST (PROVERSE)' : '+Δ DRAG (ADVERSE)';
+      } else {
+        forceTxt = isThrust ? '-Δ THRUST' : 'LOCAL DRAG';
+      }
+      ctx.fillText(forceTxt, lblX, acY + 24);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(acX, acY, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9.5px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+    ctx.fillText(label, cx, 14);
+  };
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.beginPath(); ctx.moveTo(W * 0.5, 8); ctx.lineTo(W * 0.5, H - 24); ctx.stroke();
+
+  const gBase = Math.max(0.08, gammaDistribution(0.82, state.mu, 0, state.trim));
+  const lBoost = Math.max(-0.5, Math.min(2.1, gammaDistribution(-0.82, state.mu, state.rollElevon, state.trim) / gBase));
+  const rBoost = Math.max(-0.5, Math.min(2.1, gammaDistribution( 0.82, state.mu, state.rollElevon, state.trim) / gBase));
+  drawSection(W * 0.25, H * 0.56, 'LEFT WING (η=-0.82)', state.trim + state.rollElevon, lBoost, -1);
+  drawSection(W * 0.75, H * 0.56, 'RIGHT WING (η=+0.82)', state.trim - state.rollElevon, rBoost,  1);
+
+  const isPro = aero.cn >= 0;
+  const isRolling = Math.abs(state.rollElevon) >= 0.4;
+  ctx.fillStyle = !isRolling ? (inflowAng > 0 ? '#2dd4bf' : '#8492a6') : (isPro ? '#34d399' : '#f43f5e');
+  ctx.font = 'bold 9.8px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+  let msg = inflowAng > 0
+    ? 'LEVEL: SYMMETRIC OUTBOARD THRUST (-Di) • NET YAW = 0'
+    : 'LEVEL: SYMMETRIC DOWNWASH DRAG (+Di) • NET YAW = 0';
+  if (isRolling) {
+    const turnDir = state.rollElevon > 0 ? 'RIGHT' : 'LEFT';
+    const noseDir = (state.rollElevon > 0 ? (isPro ? 'RIGHT' : 'LEFT') : (isPro ? 'LEFT' : 'RIGHT'));
+    msg = `ROLL ${turnDir} → NOSE YAWS ${noseDir} (${isPro ? 'PROVERSE YAW' : 'ADVERSE YAW'})`;
+  }
+  ctx.fillText(msg, W * 0.5, H - 8);
+}
+
+/* ============================================================================
+   9. COLLAPSIBLE 5-TAB NASA LAB DATA DRAWER + .OBJ EXPORT
+   ============================================================================ */
+const labCanvas = document.getElementById('labCanvas');
+const labCtx = labCanvas.getContext('2d');
+const sidePane = document.getElementById('sidePane');
+
+function drawLabChart() {
+  if (!state.drawerOpen) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = labCanvas.getBoundingClientRect();
+  if (rect.width < 10) return;
+  labCanvas.width = rect.width * dpr; labCanvas.height = rect.height * dpr;
+  const ctx = labCtx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+  const pad = { l: 46, r: 18, t: 22, b: 28 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const drawAxes = (xLbl, yLbl, xMin, xMax, yMin, yMax, title) => {
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ph); ctx.lineTo(pad.l + pw, pad.t + ph); ctx.stroke();
+    ctx.fillStyle = '#8492a6'; ctx.font = '10px JetBrains Mono, monospace';
+    ctx.textAlign = 'left'; ctx.fillText(title, pad.l, 13);
+    ctx.textAlign = 'center'; ctx.fillText(xLbl, pad.l + pw / 2, H - 5);
+    ctx.save(); ctx.translate(12, pad.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(yLbl, 0, 0); ctx.restore();
+    for (let k = 0; k <= 4; k++) {
+      const gx = pad.l + (k / 4) * pw, gy = pad.t + (k / 4) * ph;
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+      ctx.fillStyle = '#64748b'; ctx.textAlign = 'center';
+      ctx.fillText((xMin + (k / 4) * (xMax - xMin)).toFixed(1), gx, pad.t + ph + 12);
+      ctx.textAlign = 'right';
+      ctx.fillText((yMax - (k / 4) * (yMax - yMin)).toFixed(2), pad.l - 6, gy + 3);
+    }
+    return { tx: v => pad.l + ((v - xMin) / (xMax - xMin)) * pw, ty: v => pad.t + ph - ((v - yMin) / (yMax - yMin)) * ph };
+  };
+
+  if (state.activeTab === 'spanload') {
+    const map = drawAxes('Half-Span η', 'Γ / Γ₀  &  Wash', 0, 1, -1.5, 1.5, 'Spanload Γ(η) & Net Wash (Figs 2, 3, A1)');
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, map.ty(0)); ctx.lineTo(pad.l + pw, map.ty(0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i <= 80; i++) { const e = i / 80; i === 0 ? ctx.moveTo(map.tx(e), map.ty(Math.sqrt(1 - e * e))) : ctx.lineTo(map.tx(e), map.ty(Math.sqrt(1 - e * e))); }
+    ctx.stroke();
+    ctx.strokeStyle = '#f0b942'; ctx.lineWidth = 2.4; ctx.beginPath();
+    for (let i = 0; i <= 80; i++) { const e = i / 80, g = gammaDistribution(e, state.mu, 0, state.trim); i === 0 ? ctx.moveTo(map.tx(e), map.ty(g)) : ctx.lineTo(map.tx(e), map.ty(g)); }
+    ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.0; ctx.beginPath();
+    for (let i = 0; i <= 80; i++) { const e = i / 80, w = -inducedWash(e, state.mu) * 0.72; i === 0 ? ctx.moveTo(map.tx(e), map.ty(w)) : ctx.lineTo(map.tx(e), map.ty(w)); }
+    ctx.stroke();
+    const ducp = computeDUCP(state.mu);
+    if (ducp) {
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(map.tx(ducp), map.ty(0), 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = 'left'; ctx.fillText(`DUCP ${(ducp * 100).toFixed(1)}%`, map.tx(ducp) + 6, map.ty(0) - 6);
+    }
+  } else if (state.activeTab === 'polar') {
+    const map = drawAxes('Angle of Attack α (deg)', 'C_L & L/D (÷20)', -6, 24, 0, 1.2, 'LaRC 12-ft Wind Tunnel Polar (Fig 26: Runs 1, 7, 12)');
+    const alphas = [-6,-4,-2,0,2,4,6,8,10,12,16,20,24];
+    const cl1 = [0.16,0.35,0.54,0.72,0.87,0.99,1.05,1.02,0.94,0.85,0.79,0.81,0.82];
+    const cl7 = [0.09,0.28,0.47,0.65,0.81,0.93,0.98,1.00,0.93,0.84,0.76,0.78,0.79];
+    const ld1 = [8.5,15.5,17.8,19.3,18.8,17.9,15.1,11.4,5.2,3.4,2.2,1.8,1.5];
+    const plot = (xs, ys, col, dash = []) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.beginPath(); xs.forEach((x, i) => i === 0 ? ctx.moveTo(map.tx(x), map.ty(ys[i])) : ctx.lineTo(map.tx(x), map.ty(ys[i]))); ctx.stroke(); ctx.setLineDash([]); };
+    plot(alphas, cl1, '#38bdf8'); plot(alphas, cl7, '#f43f5e', [4, 3]); plot(alphas, ld1.map(v => v / 20), '#f0b942');
+    const aero = getAeroMetrics();
+    ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(map.tx(state.alpha), map.ty(Math.max(0, aero.CL)), 5, 0, Math.PI * 2); ctx.fill();
+  } else if (state.activeTab === 'yaw') {
+    const map = drawAxes('Lift Coefficient C_L', 'C_nδa (×10⁻⁴)', 0.25, 0.60, -2, 5, 'Prandtl-D2 Proverse Yaw C_nδa vs C_L (Fig 10)');
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, map.ty(0)); ctx.lineTo(pad.l + pw, map.ty(0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(map.tx(0.32), map.ty(1.55)); ctx.lineTo(map.tx(0.54), map.ty(2.72)); ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(map.tx(0.32), map.ty(1.18)); ctx.lineTo(map.tx(0.54), map.ty(2.90)); ctx.stroke();
+    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(map.tx(0.32), map.ty(1.22)); ctx.lineTo(map.tx(0.54), map.ty(2.40)); ctx.stroke();
+    [[0.32,1.6],[0.355,0.85],[0.37,1.72],[0.388,2.35],[0.402,4.2],[0.425,1.95],[0.445,2.15],[0.463,3.45],[0.488,2.75],[0.54,2.72]].forEach(([x,y]) => {
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(map.tx(x), map.ty(y), 3, 0, Math.PI * 2); ctx.fill();
+    });
+    const aero = getAeroMetrics();
+    ctx.fillStyle = aero.cn >= 0 ? '#34d399' : '#f43f5e';
+    ctx.beginPath(); ctx.arc(map.tx(Math.max(0.26, Math.min(0.59, aero.CL))), map.ty(Math.max(-1.9, Math.min(4.8, aero.cn))), 5.5, 0, Math.PI * 2); ctx.fill();
+  } else if (state.activeTab === 'foss') {
+    const map = drawAxes('Half-Span η', 'Normalized Spanload', 0, 1, 0, 1.35, `Prandtl-D3c FOSS Spanload (Smooth=${state.fossSmooth}) & EPM Flight Data`);
+    ctx.strokeStyle = '#f0b942'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= 60; i++) { const e = i / 60, p33 = Math.pow(1 - e * e, 1.5); i === 0 ? ctx.moveTo(map.tx(e), map.ty(p33)) : ctx.lineTo(map.tx(e), map.ty(p33)); }
+    ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+    const noiseAmp = 0.42 / Math.max(1, state.fossSmooth * 0.45);
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const e = i / 60, p33 = Math.pow(1 - e * e, 1.5);
+      const val = Math.max(0, p33 + Math.sin(e * 17.5) * noiseAmp * (1 - e * 0.6) + Math.cos(e * 31) * noiseAmp * 0.35);
+      i === 0 ? ctx.moveTo(map.tx(e), map.ty(val)) : ctx.lineTo(map.tx(e), map.ty(val));
+    }
+    ctx.stroke();
+    [[0.1, 1.11], [0.3, 0.98], [0.5, 0.73], [0.7, 0.35], [0.95, 0.02]].forEach(([e, v]) => {
+      ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(map.tx(e), map.ty(v), 4, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (state.activeTab === 'inverse') {
+    const map = drawAxes('Half-Span η', 'Twist θ(η) (deg)', 0, 1, -12, 8, 'Prandtl-D Inverse Lifting-Line Wing Twist');
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, map.ty(0)); ctx.lineTo(pad.l + pw, map.ty(0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#f0b942'; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i <= 60; i++) { const e = i / 60, tw = computePrandtlTwistDeg(e, state.mu); i === 0 ? ctx.moveTo(map.tx(e), map.ty(tw)) : ctx.lineTo(map.tx(e), map.ty(tw)); }
+    ctx.stroke();
+  }
+}
+
+function updateSidePane() {
+  if (state.activeTab === 'spanload') {
+    sidePane.innerHTML = `<div class="sec-hdr"><span>Soaring Birds (Fig A1)</span></div>
+      <table class="data-tbl"><tr><th>Archetype</th><th>μ</th><th>DUCP</th></tr>
+      <tr><td>1921 Elliptical</td><td>0.00</td><td>Tip</td></tr>
+      <tr><td>Intermediate</td><td>0.50</td><td>0.92</td></tr>
+      <tr><td>Condor</td><td>0.75</td><td>0.81</td></tr>
+      <tr class="hl"><td>Albatross (Bell)</td><td>1.00</td><td>0.71</td></tr></table>`;
+  } else if (state.activeTab === 'polar') {
+    sidePane.innerHTML = `<div class="sec-hdr"><span>LaRC 12-ft Runs (Fig 26)</span></div>
+      <table class="data-tbl"><tr><th>Run</th><th>Flap R/L</th><th>Peak L/D</th></tr>
+      <tr class="hl"><td>Run 1</td><td>0 / 0</td><td>19.3</td></tr>
+      <tr><td>Run 7</td><td>-10 / -10</td><td>17.4</td></tr>
+      <tr><td>Run 12</td><td>-10 / +10</td><td>Roll</td></tr></table>`;
+  } else if (state.activeTab === 'yaw') {
+    sidePane.innerHTML = `<div class="sec-hdr"><span>Fig 10 Validation</span></div>
+      <div style="font-size:10px;color:var(--muted);line-height:1.5;">
+      <b style="color:var(--green)">+C_nδa</b> = Proverse Yaw (Bell μ=1).<br/>
+      <b style="color:var(--red)">-C_nδa</b> = Adverse Yaw (Ellip μ=0).<br/><br/>
+      Run <b style="color:#fff">AUTO ROLL</b> and flip between <b style="color:var(--gold)">1921 ELLIPTICAL</b> and <b style="color:var(--gold)">1933 BELL</b>.</div>`;
+  } else if (state.activeTab === 'foss') {
+    sidePane.innerHTML = `<div class="sec-hdr"><span>FOSS &amp; Table A1 MAC</span></div>
+      <div class="ctrl"><div class="ctrl-row"><span>Smoothing</span><span class="val">${state.fossSmooth}</span></div>
+      <input type="range" id="slFoss" min="1" max="12" step="1" value="${state.fossSmooth}" /></div>
+      <table class="data-tbl"><tr><th>MAC Method</th><th>MAC</th><th>% Span</th></tr>
+      <tr><td>Geometry</td><td>22.35</td><td>35.7%</td></tr>
+      <tr><td>Lift Dist.</td><td>21.50</td><td>40.0%</td></tr>
+      <tr><td>Geom × Lift</td><td>26.90</td><td>16.0%</td></tr>
+      <tr class="hl"><td>Experimental</td><td>23.28</td><td>32.0%</td></tr></table>`;
+    document.getElementById('slFoss').addEventListener('input', e => { state.fossSmooth = +e.target.value; updateSidePane(); drawLabChart(); });
+  } else if (state.activeTab === 'inverse') {
+    sidePane.innerHTML = `<div class="sec-hdr"><span>Inverse Inputs (Live 3D)</span></div>
+      <div class="ctrl"><div class="ctrl-row"><span>Taper</span><span class="val">${state.invTaper.toFixed(2)}</span></div><input type="range" id="slIT" min="0.15" max="0.80" step="0.01" value="${state.invTaper}" /></div>
+      <div class="ctrl"><div class="ctrl-row"><span>Sweep</span><span class="val">${state.invSweep}°</span></div><input type="range" id="slIS" min="0" max="38" step="1" value="${state.invSweep}" /></div>
+      <div class="ctrl"><div class="ctrl-row"><span>Design C_L</span><span class="val">${state.invCL.toFixed(2)}</span></div><input type="range" id="slIC" min="0.25" max="1.00" step="0.05" value="${state.invCL}" /></div>
+      <button id="btnResetInv">Reset Model Defaults</button>`;
+    [['slIT','invTaper'],['slIS','invSweep'],['slIC','invCL']].forEach(([id, k]) => {
+      document.getElementById(id).addEventListener('input', e => { state.invActive = true; state[k] = +e.target.value; refreshAll(); updateSidePane(); drawLabChart(); });
+    });
+    document.getElementById('btnResetInv').addEventListener('click', () => { state.invActive = false; refreshAll(); updateSidePane(); drawLabChart(); });
+  }
+}
+
+function exportOBJ() {
+  if (!wingMesh) return;
+  const pos = wingMesh.geometry.attributes.position, idx = wingMesh.geometry.index;
+  let obj = `# PRANDTL Proverse Yaw Lab - ${MODELS[state.modelKey].name} (mu=${state.mu.toFixed(2)})\n`;
+  for (let i = 0; i < pos.count; i++) obj += `v ${pos.getX(i).toFixed(4)} ${pos.getY(i).toFixed(4)} ${pos.getZ(i).toFixed(4)}\n`;
+  for (let i = 0; i < idx.count; i += 3) obj += `f ${idx.getX(i) + 1} ${idx.getX(i + 1) + 1} ${idx.getX(i + 2) + 1}\n`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([obj], { type: 'text/plain' }));
+  a.download = `prandtl_${state.modelKey}_mu${state.mu.toFixed(2)}.obj`;
+  a.click();
+}
+
+/* ============================================================================
+   10. UI BINDINGS, ZEN MODE, LICENSE MODAL & CAMERA PRESETS
+   ============================================================================ */
+let camGoalPos = null, camGoalTarget = null;
+const setCam = (px, py, pz, tx, ty, tz) => {
+  zoomVel = 0;
+  camGoalPos = new THREE.Vector3(px, py, pz);
+  camGoalTarget = new THREE.Vector3(tx, ty, tz);
+};
+controls.addEventListener('start', () => { camGoalPos = null; camGoalTarget = null; });
+
+function setZenMode(enabled) {
+  document.body.classList.toggle('zen-mode', enabled);
+}
+
+function setLicenseModal(open) {
+  document.getElementById('licenseModal').classList.toggle('open', open);
+}
+
+function syncHUD() {
+  const aero = getAeroMetrics();
+  const m = MODELS[state.modelKey];
+  document.getElementById('hudCL').textContent = aero.CL.toFixed(2);
+  document.getElementById('hudLD').textContent = aero.LD.toFixed(1);
+  document.getElementById('hudDUCP').textContent = aero.ducp ? `${(aero.ducp * 100).toFixed(1)}%` : 'TIP';
+  document.getElementById('hudDi').textContent = `${aero.diPct >= 0 ? '+' : ''}${aero.diPct.toFixed(1)}%`;
+  document.getElementById('hudCn').textContent = `${aero.cn >= 0 ? '+' : ''}${aero.cn.toFixed(1)}e-4`;
+  document.getElementById('hudTwist').textContent = `${aero.washout.toFixed(1)}°`;
+  document.getElementById('valMu').textContent = `${state.mu.toFixed(2)} ${state.mu > 0.85 ? '(Bell)' : state.mu < 0.15 ? '(Ellip)' : ''}`;
+
+  const elL = -(state.trim + state.rollElevon);
+  const elR = -(state.trim - state.rollElevon);
+  document.getElementById('hudElevon').textContent = `${elL >= 0 ? '+' : ''}${elL.toFixed(1)}° / ${elR >= 0 ? '+' : ''}${elR.toFixed(1)}°`;
+
+  const badge = document.getElementById('yawBadge');
+  const isRolling = Math.abs(state.rollElevon) >= 0.4;
+  if (m.isFan) {
+    badge.className = state.fanMode === 'bell' ? 'badge proverse' : 'badge adverse';
+    badge.textContent = state.fanMode === 'bell' ? 'BELL FAN • 86.2 dB (+24% FLOW)' : 'ORIG FAN • 92.1 dB (TIP SHEAR)';
+  } else if (!isRolling) {
+    badge.className = aero.cn > 0.2 ? 'badge proverse' : (aero.cn < -0.2 ? 'badge adverse' : 'badge neutral');
+    badge.textContent = aero.cn > 0.2 ? 'LEVEL • SYMMETRIC OUTBOARD THRUST' : 'LEVEL • SYMMETRIC TIP DOWNWASH';
+  } else if (aero.cn > 0.2) {
+    badge.className = 'badge proverse'; badge.textContent = 'PROVERSE YAW • OUTBOARD UPWASH';
+  } else if (aero.cn < -0.2) {
+    badge.className = 'badge adverse'; badge.textContent = 'ADVERSE YAW • TIP SINGULARITY';
+  } else {
+    badge.className = 'badge neutral'; badge.textContent = 'NEUTRAL YAW TRANSITION';
+  }
+
+  document.getElementById('btnEllip').classList.toggle('active', state.targetMu < 0.05);
+  document.getElementById('btnBell').classList.toggle('active', state.targetMu > 0.95);
+}
+
+function syncLayerButtons() {
+  document.getElementById('togSpanload').classList.toggle('active', state.showSpanload);
+  document.getElementById('togSheet').classList.toggle('active', state.showSheet);
+  document.getElementById('togCurl').classList.toggle('active-cyan', state.showCurl);
+  document.getElementById('togSmoke').classList.toggle('active', state.showSmoke);
+  document.getElementById('togPiv').classList.toggle('active-cyan', state.showPiv);
+  document.getElementById('togWash').classList.toggle('active', state.showWash);
+  document.getElementById('togVectors').classList.toggle('active-green', state.showVectors);
+  document.getElementById('togTwist').classList.toggle('active', state.showTwist);
+  document.getElementById('togSensors').classList.toggle('active', state.showSensors);
+  document.getElementById('togCompass').classList.toggle('active', state.showCompass);
+  document.getElementById('togFlex').classList.toggle('active', state.showFlex);
+}
+
+function setManeuver(mode) {
+  state.maneuver = mode;
+  if (mode === 'left') state.rollCmd = -12;
+  else if (mode === 'right') state.rollCmd = 12;
+  else if (mode === 'level') state.rollCmd = 0;
+  else if (mode === 'auto') state.autoRollPhase = 0;
+
+  for (const [id, m] of [['btnRollL','left'],['btnLevel','level'],['btnRollR','right'],['btnAutoS','auto']]) {
+    document.getElementById(id).classList.toggle('active', mode === m);
+  }
+  if (mode !== 'auto') {
+    document.getElementById('slRoll').value = state.rollCmd;
+    document.getElementById('valRoll').textContent = `${state.rollCmd > 0 ? '+' : ''}${state.rollCmd}°`;
+  }
+}
+
+function refreshAll(reinitWake = true) {
+  rebuildAircraft();
+  if (reinitWake) initLagrangianWake();
+  else blendWakeGammaForMorph();
+  updateVortexSheetWorld();
+  syncHUD();
+  if (state.drawerOpen) drawLabChart();
+}
+
+// Model & Spanload Controls
+document.getElementById('modelSelect').addEventListener('change', e => {
+  state.modelKey = e.target.value; state.invActive = false;
+  state.targetMu = state.mu = MODELS[state.modelKey].muDef;
+  document.getElementById('slMu').value = state.mu;
+  refreshAll(true);
+  resetParticlesAll();
+});
+document.getElementById('btnEllip').addEventListener('click', () => { state.targetMu = 0.0; });
+document.getElementById('btnBell').addEventListener('click', () => { state.targetMu = 1.0; });
+
+// Roll Maneuver Presets
+document.getElementById('btnRollL').addEventListener('click', () => setManeuver('left'));
+document.getElementById('btnLevel').addEventListener('click', () => setManeuver('level'));
+document.getElementById('btnRollR').addEventListener('click', () => setManeuver('right'));
+document.getElementById('btnAutoS').addEventListener('click', () => setManeuver('auto'));
+
+// Camera Presets (including FRONT head-on view)
+document.getElementById('camIso').addEventListener('click', () => setCam(7.4, 3.6, 13.6, 0, 0.2, 3.4));
+document.getElementById('camFront').addEventListener('click', () => setCam(0.0, 1.35, -13.2, 0, 0.2, 1.2));
+document.getElementById('camAft').addEventListener('click', () => setCam(0.0, 1.3, 17.5, 0, 0.2, 4.0));
+document.getElementById('camTip').addEventListener('click', () => {
+  state.showTwist = true; syncLayerButtons(); refreshAll(false);
+  setCam(7.8, 1.5, 5.2, 3.8, 0.2, 2.2);
+});
+document.getElementById('camTop').addEventListener('click', () => setCam(0.0, 16.5, 4.2, 0, 0.0, 4.0));
+
+// Sliders
+document.getElementById('slMu').addEventListener('input', e => {
+  state.mu = state.targetMu = +e.target.value;
+  refreshAll(false);
+});
+document.getElementById('slRoll').addEventListener('input', e => {
+  state.maneuver = 'manual'; state.rollCmd = +e.target.value;
+  document.getElementById('valRoll').textContent = `${state.rollCmd > 0 ? '+' : ''}${state.rollCmd}°`;
+  ['btnRollL','btnLevel','btnRollR','btnAutoS'].forEach(id => document.getElementById(id).classList.remove('active'));
+});
+document.getElementById('slAlpha').addEventListener('input', e => {
+  state.alpha = +e.target.value;
+  document.getElementById('valAlpha').textContent = `${state.alpha.toFixed(1)}°`;
+  refreshAll(false);
+});
+document.getElementById('slTrim').addEventListener('input', e => {
+  state.trim = +e.target.value;
+  document.getElementById('valTrim').textContent = `${state.trim > 0 ? '+' : ''}${state.trim}°`;
+  refreshAll(false);
+});
+document.getElementById('slSpeed').addEventListener('input', e => {
+  state.speed = +e.target.value;
+  document.getElementById('valSpeed').textContent = `${state.speed.toFixed(1)}x`;
+});
+document.getElementById('slPivZ').addEventListener('input', e => {
+  state.pivZ = +e.target.value;
+  document.getElementById('valPivZ').textContent = state.pivZ.toFixed(2);
+});
+
+// Layer Toggles
+const bindTog = (id, key, rebuild = false) => document.getElementById(id).addEventListener('click', () => {
+  state[key] = !state[key]; syncLayerButtons();
+  if (rebuild) refreshAll(false); else updateVortexSheetWorld();
+});
+bindTog('togSpanload', 'showSpanload', true);
+bindTog('togSheet', 'showSheet');
+bindTog('togCurl', 'showCurl');
+bindTog('togSmoke', 'showSmoke');
+bindTog('togPiv', 'showPiv');
+bindTog('togWash', 'showWash', true);
+bindTog('togVectors', 'showVectors', true);
+bindTog('togTwist', 'showTwist', true);
+bindTog('togSensors', 'showSensors', true);
+bindTog('togCompass', 'showCompass');
+bindTog('togFlex', 'showFlex', true);
+
+// Hand-Held Smoke Wand Presets
+for (const [id, mode] of [['wandTip','tip'],['wandDucp','ducp'],['wandMid','mid'],['wandOff','off']]) {
+  document.getElementById(id).addEventListener('click', () => {
+    state.wandMode = mode;
+    for (const [bid, bm] of [['wandTip','tip'],['wandDucp','ducp'],['wandMid','mid'],['wandOff','off']]) {
+      document.getElementById(bid).classList.toggle('active-cyan', bm === mode);
+    }
+  });
+}
+
+// 5-Blade Fan Twist Toggle
+document.getElementById('btnFanOrig').addEventListener('click', () => {
+  state.fanMode = 'orig';
+  document.getElementById('btnFanOrig').classList.add('active');
+  document.getElementById('btnFanBell').classList.remove('active');
+  refreshAll(true);
+});
+document.getElementById('btnFanBell').addEventListener('click', () => {
+  state.fanMode = 'bell';
+  document.getElementById('btnFanBell').classList.add('active');
+  document.getElementById('btnFanOrig').classList.remove('active');
+  refreshAll(true);
+});
+
+// Rail, Inspector, Drawer, Zen Mode & License Modal
+document.getElementById('btnRail').addEventListener('click', e => {
+  const closed = document.getElementById('rail').classList.toggle('collapsed');
+  e.currentTarget.classList.toggle('active', !closed);
+});
+document.getElementById('inspToggle').addEventListener('click', () => {
+  const c = document.getElementById('inspector').classList.toggle('collapsed');
+  document.getElementById('inspArrow').textContent = c ? '▲' : '▼';
+});
+document.getElementById('btnDrawer').addEventListener('click', e => {
+  state.drawerOpen = !state.drawerOpen;
+  document.getElementById('drawer').classList.toggle('open', state.drawerOpen);
+  e.currentTarget.classList.toggle('active', state.drawerOpen);
+  if (state.drawerOpen) { updateSidePane(); drawLabChart(); }
+});
+document.getElementById('btnCloseDrawer').addEventListener('click', () => {
+  state.drawerOpen = false;
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('btnDrawer').classList.remove('active');
+});
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); state.activeTab = btn.dataset.tab;
+  updateSidePane(); drawLabChart();
+}));
+document.getElementById('btnExportObj').addEventListener('click', exportOBJ);
+
+document.getElementById('btnZen').addEventListener('click', () => setZenMode(true));
+document.getElementById('btnRestoreUI').addEventListener('click', () => setZenMode(false));
+
+/* ============================================================================
+   10B. 60 FPS CANVAS VIDEO RECORDER, PNG SCREENSHOT & BURNED-IN ATTRIBUTIONS
+   ============================================================================ */
+let mediaRecorder = null;
+let recChunks = [];
+let recStartMs = 0;
+let recExt = 'webm';
+let recIsDemo = false;
+let demoActive = false;
+let demoElapsed = 0;
+let demoStage = -1;
+let toastTimer = null;
+
+// Offscreen 2D compositor canvas so recorded videos & PNG screenshots always include the bottom attributions bar
+const recCanvas = document.createElement('canvas');
+const recCtx = recCanvas.getContext('2d');
+
+function drawCompositedRecFrame() {
+  const src = renderer.domElement;
+  const w = src.width, h = src.height;
+  if (w < 2 || h < 2) return;
+  if (recCanvas.width !== w || recCanvas.height !== h) {
+    recCanvas.width = w;
+    recCanvas.height = h;
+  }
+
+  recCtx.drawImage(src, 0, 0, w, h);
+
+  // Draw crisp bottom-left attribution pill matching the live DOM bar
+  const dpr = renderer.getPixelRatio() || 1;
+  const fontSize = Math.round(10.5 * dpr);
+  const padX = Math.round(10 * dpr);
+  const padY = Math.round(6 * dpr);
+  const margin = Math.round(10 * dpr);
+  const radius = Math.round(8 * dpr);
+
+  const segments = [
+    { text: 'ALBION BOWERS', color: '#38bdf8', bold: true },
+    { text: '  •  ', color: 'rgba(148,163,184,0.45)', bold: false },
+    { text: 'simulator: ', color: '#cbd5e1', bold: false },
+    { text: 'PHOENIX', color: '#f8fafc', bold: true },
+    { text: '  •  ', color: 'rgba(148,163,184,0.45)', bold: false },
+    { text: 'discord: 137.suddu', color: '#f0b942', bold: false },
+    { text: '  •  ', color: 'rgba(148,163,184,0.45)', bold: false },
+    { text: '137.suddu@gmail.com', color: '#38bdf8', bold: false },
+    { text: '  •  ', color: 'rgba(148,163,184,0.45)', bold: false },
+    { text: 'GPLv3 / CC BY-SA 4.0', color: '#38bdf8', bold: false }
+  ];
+
+  let totalW = 0;
+  for (const seg of segments) {
+    recCtx.font = `${seg.bold ? '700' : '500'} ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+    seg.w = recCtx.measureText(seg.text).width;
+    totalW += seg.w;
+  }
+
+  const boxW = Math.min(w - margin * 2, totalW + padX * 2);
+  const boxH = fontSize + padY * 2 + Math.round(2 * dpr);
+  const boxX = margin;
+  const boxY = h - margin - boxH;
+
+  recCtx.save();
+  recCtx.fillStyle = 'rgba(11, 15, 23, 0.86)';
+  recCtx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  recCtx.lineWidth = Math.max(1, dpr);
+  recCtx.beginPath();
+  if (recCtx.roundRect) recCtx.roundRect(boxX, boxY, boxW, boxH, radius);
+  else recCtx.rect(boxX, boxY, boxW, boxH);
+  recCtx.fill();
+  recCtx.stroke();
+
+  recCtx.textBaseline = 'middle';
+  recCtx.textAlign = 'left';
+  let curX = boxX + padX;
+  const textY = boxY + boxH * 0.52;
+  for (const seg of segments) {
+    recCtx.font = `${seg.bold ? '700' : '500'} ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+    recCtx.fillStyle = seg.color;
+    recCtx.fillText(seg.text, curX, textY);
+    curX += seg.w;
+  }
+  recCtx.restore();
+}
+
+function takeScreenshot() {
+  renderer.render(scene, camera);
+  drawCompositedRecFrame();
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const fname = `prandtl_${state.modelKey}_${ts}.png`;
+  recCanvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    showToast(`Saved screenshot ${fname} (with attributions)`, 3200);
+  }, 'image/png');
+}
+
+function showToast(msg, ms = 3200) {
+  const el = document.getElementById('recToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function syncRecUI(isRecording) {
+  document.getElementById('recPill').classList.toggle('recording', isRecording);
+  document.getElementById('btnRec').classList.toggle('rec-active', isRecording && !recIsDemo);
+  document.getElementById('btnZenRec').classList.toggle('rec-active', isRecording && !recIsDemo);
+  document.getElementById('btnDemoRec').classList.toggle('rec-active', isRecording && recIsDemo);
+  document.getElementById('btnZenDemo').classList.toggle('rec-active', isRecording && recIsDemo);
+  document.getElementById('btnRec').textContent = (isRecording && !recIsDemo) ? '■ STOP' : '● REC';
+  document.getElementById('btnZenRec').textContent = (isRecording && !recIsDemo) ? '■ STOP' : '● REC';
+}
+
+function startRecording(asDemo = false) {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    stopRecording();
+    return;
+  }
+  if (typeof MediaRecorder === 'undefined' || !renderer.domElement.captureStream) {
+    showToast('Video recording is not supported in this browser.', 4000);
+    return;
+  }
+
+  try {
+    renderer.render(scene, camera);
+    drawCompositedRecFrame();
+    const canvasStream = recCanvas.captureStream(60);
+    const candidates = [
+      { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+      { mime: 'video/mp4', ext: 'mp4' },
+      { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+      { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+      { mime: 'video/webm', ext: 'webm' }
+    ];
+
+    let chosen = { mime: '', ext: 'webm' };
+    for (const c of candidates) {
+      if (MediaRecorder.isTypeSupported(c.mime)) { chosen = c; break; }
+    }
+
+    const opts = { videoBitsPerSecond: 12000000 };
+    if (chosen.mime) opts.mimeType = chosen.mime;
+    recExt = chosen.ext;
+    recIsDemo = asDemo;
+    recChunks = [];
+
+    mediaRecorder = new MediaRecorder(canvasStream, opts);
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) recChunks.push(ev.data);
+    };
+    mediaRecorder.onstop = () => {
+      const mimeOut = chosen.mime || (recExt === 'mp4' ? 'video/mp4' : 'video/webm');
+      const blob = new Blob(recChunks, { type: mimeOut });
+      const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const fname = `prandtl_${state.modelKey}_${recIsDemo ? 'showcase_' : ''}${ts}.${recExt}`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(`Saved ${fname} (${(blob.size / (1024 * 1024)).toFixed(1)} MB • 60 FPS)`, 4500);
+      demoActive = false;
+      recIsDemo = false;
+      syncRecUI(false);
+    };
+
+    mediaRecorder.start(200);
+    recStartMs = performance.now();
+    syncRecUI(true);
+
+    if (asDemo) {
+      demoActive = true;
+      demoElapsed = 0;
+      demoStage = -1;
+      setManeuver('auto');
+      state.targetMu = 1.0;
+      showToast('Recording 20s 60 FPS Showcase Reel (with attributions)...', 3200);
+    } else {
+      showToast('Recording 60 FPS video with bottom attributions. Click STOP or press R to save.', 3000);
+    }
+  } catch (err) {
+    showToast('Recorder error: ' + err.message, 4500);
+    demoActive = false;
+    syncRecUI(false);
+  }
+}
+
+function stopRecording() {
+  demoActive = false;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  } else {
+    syncRecUI(false);
+  }
+}
+
+function updateDemoReel(dt) {
+  if (!demoActive) return;
+  demoElapsed += dt;
+
+  // Act 1 (0–5s): ISO 3/4 • 1933 Bell (μ=1.0) smooth left→right proverse roll
+  if (demoElapsed < 5.0) {
+    if (demoStage !== 0) {
+      demoStage = 0;
+      state.targetMu = 1.0;
+      setCam(7.6, 3.6, 13.4, 0, 0.2, 3.2);
+    }
+  }
+  // Act 2 (5–9.5s): AFT / VORTEX view showing 70.7% DUCP cores + PIV laser slice
+  else if (demoElapsed < 9.5) {
+    if (demoStage !== 1) {
+      demoStage = 1;
+      setCam(0.0, 1.4, 16.8, 0, 0.2, 3.8);
+    }
+  }
+  // Act 3 (9.5–14.8s): Live morph to 1921 Elliptical (μ=0.0) — vortices snap to tips & Adverse Yaw
+  else if (demoElapsed < 14.8) {
+    if (demoStage !== 2) {
+      demoStage = 2;
+      state.targetMu = 0.0;
+      setCam(6.0, 2.5, 14.2, 0, 0.2, 3.4);
+    }
+  }
+  // Act 4 (14.8–20.0s): Morph back to 1933 Bell (μ=1.0) & glide to FRONT head-on view
+  else if (demoElapsed < 20.0) {
+    if (demoStage !== 3) {
+      demoStage = 3;
+      state.targetMu = 1.0;
+      setCam(0.0, 1.45, -13.0, 0, 0.2, 1.2);
+    }
+  } else {
+    stopRecording();
+  }
+}
+
+document.getElementById('btnRec').addEventListener('click', () => startRecording(false));
+document.getElementById('btnZenRec').addEventListener('click', () => startRecording(false));
+document.getElementById('btnShot').addEventListener('click', () => takeScreenshot());
+document.getElementById('btnZenShot').addEventListener('click', () => takeScreenshot());
+document.getElementById('btnDemoRec').addEventListener('click', () => startRecording(true));
+document.getElementById('btnZenDemo').addEventListener('click', () => startRecording(true));
+document.getElementById('btnStopRec').addEventListener('click', () => stopRecording());
+
+document.getElementById('btnLicense').addEventListener('click', () => setLicenseModal(true));
+document.getElementById('legendLicenseLink').addEventListener('click', e => { e.preventDefault(); setLicenseModal(true); });
+document.getElementById('btnCloseLicense').addEventListener('click', () => setLicenseModal(false));
+document.getElementById('licenseModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) setLicenseModal(false);
+});
+
+window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.key === 'h' || e.key === 'H') {
+    setZenMode(!document.body.classList.contains('zen-mode'));
+  } else if (e.key === 'r' || e.key === 'R') {
+    startRecording(false);
+  } else if (e.key === 's' || e.key === 'S') {
+    takeScreenshot();
+  } else if (e.key === 'Escape') {
+    if (document.getElementById('licenseModal').classList.contains('open')) setLicenseModal(false);
+    else if (document.body.classList.contains('zen-mode')) setZenMode(false);
+  }
+});
+
+/* ============================================================================
+   11. MAIN 60 FPS ANIMATION LOOP & SAFE ES-MODULE STARTUP
+   ============================================================================ */
+let prevTime = performance.now();
+const velTmp1 = [0, 0, 1], velTmp2 = [0, 0, 1];
+let lastWakeRoll = 0;
+let lastWasRolling = false;
+let fpsFrames = 0, fpsTimer = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.04, Math.max(0.001, (now - prevTime) / 1000));
+  prevTime = now;
+  const t = now * 0.001;
+
+  // Live FPS telemetry readout
+  fpsFrames++;
+  if (now - fpsTimer >= 450) {
+    const fps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
+    document.getElementById('hudFps').textContent = `${fps} FPS`;
+    fpsFrames = 0;
+    fpsTimer = now;
+  }
+
+  // Smooth mu morph animation (Elliptical <-> Bell)
+  if (Math.abs(state.mu - state.targetMu) > 0.004) {
+    state.mu += (state.targetMu - state.mu) * Math.min(1, dt * 5.2);
+    if (Math.abs(state.mu - state.targetMu) <= 0.004) state.mu = state.targetMu;
+    document.getElementById('slMu').value = state.mu;
+    refreshAll(false);
+  }
+
+  // Smooth continuous left-to-right Auto Roll (-sin starts smoothly rolling LEFT then RIGHT)
+  if (state.maneuver === 'auto') {
+    state.autoRollPhase += dt * 1.05;
+    state.rollCmd = -Math.sin(state.autoRollPhase) * 14.0;
+    document.getElementById('slRoll').value = state.rollCmd.toFixed(1);
+    document.getElementById('valRoll').textContent = `${state.rollCmd > 0 ? '+' : ''}${state.rollCmd.toFixed(0)}°`;
+  }
+
+  // Update 20s automated showcase reel & live recording timer
+  updateDemoReel(dt);
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    const sec = Math.floor((now - recStartMs) / 1000);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    document.getElementById('recLabel').textContent = recIsDemo
+      ? `AUTO REEL ${mm}:${ss} / 00:20`
+      : `REC ${mm}:${ss}`;
+  }
+
+  // Smooth damped elevon response
+  state.rollElevon += (state.rollCmd - state.rollElevon) * Math.min(1, dt * 8.5);
+  const m = MODELS[state.modelKey];
+  const aero = getAeroMetrics();
+
+  if (!m.isFan) {
+    // Rotate flush elevons smoothly every frame around exact 3D swept & twisted hinge axes
+    const teUpR = -(state.trim - state.rollElevon);
+    const teUpL = -(state.trim + state.rollElevon);
+    rotateElevonMesh(rightElevonMesh, teUpR);
+    rotateElevonMesh(leftElevonMesh, teUpL);
+    document.getElementById('hudElevon').textContent = `${teUpL >= 0 ? '+' : ''}${teUpL.toFixed(1)}° / ${teUpR >= 0 ? '+' : ''}${teUpR.toFixed(1)}°`;
+
+    const isRollingNow = Math.abs(state.rollElevon) >= 0.4;
+    if (Math.abs(state.rollElevon - lastWakeRoll) > 0.12 || isRollingNow !== lastWasRolling) {
+      lastWakeRoll = state.rollElevon;
+      lastWasRolling = isRollingNow;
+      buildWholeWingSpanload(m, aero);
+      buildForceVectorTriangles(m, aero);
+      syncHUD();
+    }
+
+    // Smooth bank & Cn_da-coupled proverse/adverse yaw
+    const targetBank = -(state.rollElevon / 15) * 0.42;
+    const yawNorm = Math.max(-1, Math.min(1, aero.cn / 2.6));
+    const targetYaw = -(state.rollElevon / 15) * 0.34 * yawNorm;
+    state.bankAngle += (targetBank - state.bankAngle) * Math.min(1, dt * 4.5);
+    state.yawAngle  += (targetYaw  - state.yawAngle)  * Math.min(1, dt * 3.8);
+
+    aircraftGroup.rotation.y = state.yawAngle;
+    aircraftGroup.rotation.x = state.alpha * Math.PI / 180;
+    aircraftGroup.rotation.z = state.bankAngle;
+    if (tunnelFanGroup) tunnelFanGroup.rotation.z += dt * state.speed * 4.5;
+
+    // Step true Lagrangian free-wake convection & Krasny-Vatistas (n=2) roll-up
+    stepLagrangianWake(dt);
+    updateVortexSheetWorld();
+  } else {
+    aircraftGroup.rotation.set(0, 0, 0);
+    if (fanHubGroup) fanHubGroup.rotation.z -= dt * state.speed * (state.fanMode === 'bell' ? 11.5 : 10.0);
+  }
+
+  // 3D Yaw Compass Ring
+  compassGroup.visible = state.showCompass && !m.isFan;
+  if (compassGroup.visible) {
+    cmdPivot.rotation.y = -(state.rollElevon / 15) * 0.34;
+    nosePivot.rotation.y = state.yawAngle;
+    nosePtrMat.color.setHex(aero.cn >= 0 ? 0x34d399 : 0xf43f5e);
+  }
+
+  // Smooth camera preset glide
+  if (camGoalPos && camGoalTarget) {
+    camera.position.lerp(camGoalPos, Math.min(1, dt * 5.5));
+    controls.target.lerp(camGoalTarget, Math.min(1, dt * 5.5));
+    if (camera.position.distanceTo(camGoalPos) < 0.05) { camGoalPos = null; camGoalTarget = null; }
+  }
+
+  // Fast, non-sticky logarithmic trackpad pinch & scroll zoom
+  if (Math.abs(zoomVel) > 1e-4) {
+    zoomOffsetTmp.copy(camera.position).sub(controls.target);
+    const curDist = zoomOffsetTmp.length();
+    const scale = Math.exp(zoomVel * Math.min(0.05, dt) * 14.0);
+    const newDist = Math.max(controls.minDistance, Math.min(controls.maxDistance, curDist * scale));
+    zoomOffsetTmp.multiplyScalar(newDist / Math.max(1e-4, curDist));
+    camera.position.copy(controls.target).add(zoomOffsetTmp);
+    zoomVel *= Math.exp(-dt * 12.0);
+    if (Math.abs(zoomVel) < 1e-4) zoomVel = 0;
+  }
+
+  controls.update();
+
+  // Step GPU GPGPU 6,144 curving smoke ribbons (or automatic CPU fallback)
+  stepGPGPUParticles(dt, t);
+
+  updatePressureCurl(t, dt);
+  updateSmokeWand(t);
+  updatePIV(dt);
+  drawInspector2D(t);
+  renderer.render(scene, camera);
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    drawCompositedRecFrame();
+  }
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (state.drawerOpen) drawLabChart();
+});
+
+let simStarted = false;
+function startSimulation() {
+  if (simStarted) return;
+  simStarted = true;
+  try {
+    syncLayerButtons();
+    refreshAll(true);
+    resetParticlesAll();
+    prevTime = performance.now();
+    requestAnimationFrame(animate);
+  } catch (err) {
+    showError('Simulation initialization error:\n' + (err && err.stack ? err.stack : err));
+  }
+}
+
+if (document.readyState === 'complete') {
+  startSimulation();
+} else {
+  window.addEventListener('load', startSimulation);
+}
+</script>
+</body>
+</html>
